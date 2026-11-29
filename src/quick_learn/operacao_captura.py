@@ -18,7 +18,6 @@ Controles:
 """
 
 import math
-import os
 import random
 import re
 import sys
@@ -27,6 +26,22 @@ import pygame
 from .study_content import STUDY
 from .questions import QUESTIONS, randomized_question
 from .audio import SoundBank
+from .sprites import load_run_cycles, load_sprites
+from .drawing import (
+    cached,
+    darken,
+    draw_glow,
+    ease_in_out,
+    ease_out,
+    gradient,
+    lighten,
+    mix,
+    panel,
+    text,
+    title_text,
+    wrap_lines,
+)
+
 
 pygame.init()
 
@@ -42,7 +57,6 @@ OBSTACLE_SPAWN_FRAMES = {"Facil": (105, 145), "Medio": (78, 112), "Dificil": (56
 DISPLAY = pygame.display.set_mode((W, H), pygame.SCALED | pygame.RESIZABLE)
 SCREEN = pygame.Surface((W, H)).convert()
 pygame.display.set_caption("Operação Captura | Quick Learn")
-ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 CLOCK = pygame.time.Clock()
 
 # ---------------------------------------------------------------- Paleta
@@ -88,97 +102,11 @@ GIANT = make_font(92, True)
 CODE_FONT = pygame.font.SysFont("consolas,cascadiamono,dejavusansmono,couriernew", 18)
 
 
-# class SoundBank:
-#     """Efeitos sonoros sintetizados, sem depender de arquivos externos."""
-
-#     def __init__(self):
-#         self.enabled = True
-#         self.available = False
-#         self.sounds = {}
-#         try:
-#             if pygame.mixer.get_init():
-#                 pygame.mixer.quit()
-#             pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
-#             self.sounds = {
-#                 "jump": self._make([(520, .06, .22), (720, .08, .18)]),
-#                 "correct": self._make([(660, .07, .22), (880, .10, .24)]),
-#                 "bonus": self._make([(660, .06, .20), (880, .06, .22), (1100, .12, .25)]),
-#                 "wrong": self._make([(240, .10, .22), (150, .18, .24)]),
-#                 "hit": self._make([(115, .16, .30)]),
-#                 "start": self._make([(440, .06, .18), (660, .08, .20), (880, .12, .22)]),
-#                 "win": self._make([(523, .10, .22), (659, .10, .22), (784, .10, .24), (1047, .22, .28)]),
-#                 "lose": self._make([(330, .12, .20), (247, .14, .22), (165, .24, .24)]),
-#             }
-#             self.available = True
-#         except pygame.error:
-#             self.enabled = False
-
-#     @staticmethod
-#     def _make(pattern):
-#         rate = 22050
-#         samples = array("h")
-#         for frequency, duration, volume in pattern:
-#             count = max(1, int(rate * duration))
-#             attack = max(1, int(rate * .008))
-#             release = max(1, int(rate * .035))
-#             for i in range(count):
-#                 envelope = min(1.0, i / attack, (count - i) / release)
-#                 value = math.sin(math.tau * frequency * i / rate)
-#                 samples.append(int(32767 * volume * envelope * value))
-#         return pygame.mixer.Sound(buffer=samples.tobytes())
-
-#     def play(self, name):
-#         if self.available and self.enabled and name in self.sounds:
-#             self.sounds[name].play()
-
-#     def toggle(self):
-#         self.enabled = not self.enabled if self.available else False
-#         if self.available and not self.enabled:
-#             pygame.mixer.stop()
-#         return self.enabled
-
-
 SFX = SoundBank()
 
 
 # ---------------------------------------------------------------- Sprites
-def load_sprite(filename):
-    path = os.path.join(ASSET_DIR, filename)
-    try:
-        return pygame.image.load(path).convert_alpha()
-    except (pygame.error, FileNotFoundError):
-        return None
-
-
-SPRITES = {
-    "police": load_sprite("policial.png"),
-    "police_victory": load_sprite("policial_vitoria.png"),
-    "thief": load_sprite("ladrao.png"),
-    "JIU-JITSU-F": load_sprite("jiu_jitsu_feminina.png"),
-    "JIU-JITSU-M": load_sprite("jiu_jitsu_masculino_final.png"),
-    "MAROMBEIRO": load_sprite("marombeiro_novo.png"),
-    "MAROMBEIRA": load_sprite("marombeira.png"),
-    "ANALISTA": load_sprite("analista_ti_final_alianca.png"),
-    "nun": load_sprite("religiosa_jovem.png"),
-}
-
-
-# Ciclos de corrida em 6 poses, armazenados em uma unica spritesheet (opcional).
-def load_run_cycles():
-    path = os.path.join(ASSET_DIR, "corrida_spritesheet.png")
-    try:
-        sheet = pygame.image.load(path).convert_alpha()
-        cell_w, cell_h = sheet.get_width() // 6, sheet.get_height() // 2
-        cycles = {"police": [], "thief": []}
-        for key, row in (("police", 0), ("thief", 1)):
-            for col in range(6):
-                rect = pygame.Rect(col * cell_w, row * cell_h, cell_w, cell_h)
-                cycles[key].append(sheet.subsurface(rect).copy())
-        return cycles
-    except (pygame.error, FileNotFoundError, ZeroDivisionError):
-        return {"police": [], "thief": []}
-
-
+SPRITES = load_sprites()
 RUN_CYCLES = load_run_cycles()
 
 LANGUAGES = ["Python", "Java", "C#", "API", "SQL"]
@@ -367,158 +295,6 @@ OBSTACLES_BY_LEVEL = {
 }
 
 # ---------------------------------------------------------------- Cache e primitivas
-_CACHE = {}
-
-
-def cached(key, build):
-    value = _CACHE.get(key)
-    if value is None:
-        value = build()
-        _CACHE[key] = value
-    return value
-
-
-def mix(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
-
-
-def lighten(color, t):
-    return mix(color[:3], (255, 255, 255), t)
-
-
-def darken(color, t):
-    return mix(color[:3], (0, 0, 0), t)
-
-
-def ease_out(t):
-    t = max(0.0, min(1.0, t))
-    return 1 - (1 - t) ** 3
-
-
-def ease_in_out(t):
-    t = max(0.0, min(1.0, t))
-    return t * t * (3 - 2 * t)
-
-
-def gradient(width, height, top, bottom):
-    def build():
-        surf = pygame.Surface((width, height)).convert()
-        for y in range(height):
-            pygame.draw.line(surf, mix(top, bottom, y / max(1, height - 1)), (0, y), (width, y))
-        return surf
-    return cached(("grad", width, height, top, bottom), build)
-
-
-def glow_surface(radius, color, strength=1.0):
-    def build():
-        size = radius * 2
-        surf = pygame.Surface((size, size), pygame.SRCALPHA)
-        steps = max(8, radius // 3)
-        for i in range(steps):
-            r = int(radius * (1 - i / steps))
-            a = int(255 * strength * (i / steps) ** 2 / 5)
-            pygame.draw.circle(surf, (*color[:3], min(255, a + 2)), (radius, radius), r)
-        return surf
-    return cached(("glow", radius, tuple(color[:3]), strength), build)
-
-
-def draw_glow(surface, pos, radius, color, strength=1.0):
-    surf = glow_surface(int(radius), color, strength)
-    surface.blit(surf, (int(pos[0] - radius), int(pos[1] - radius)))
-
-
-def text(surface, value, font, color, pos, center=False, shadow=False, midright=False):
-    img = font.render(str(value), True, color)
-    rect = img.get_rect()
-    if center:
-        rect.center = pos
-    elif midright:
-        rect.midright = pos
-    else:
-        rect.topleft = pos
-    if shadow:
-        sh = font.render(str(value), True, (6, 10, 20))
-        sh.set_alpha(150)
-        surface.blit(sh, rect.move(0, 2))
-    surface.blit(img, rect)
-    return rect
-
-
-def title_text(surface, value, font, color, pos, outline=(8, 14, 28), thick=3):
-    """Texto grande com contorno grosso, estilo logotipo de jogo."""
-    base = font.render(str(value), True, outline)
-    rect = base.get_rect(center=pos)
-    for dx in range(-thick, thick + 1):
-        for dy in range(-thick, thick + 1):
-            if dx * dx + dy * dy <= thick * thick + 1:
-                surface.blit(base, rect.move(dx, dy + 3))
-    top = font.render(str(value), True, color)
-    surface.blit(top, rect)
-    return rect
-
-
-def rounded(surface, rect, color, radius=14, border=None, width=2):
-    if len(color) == 4 and color[3] < 255:
-        panel(surface, rect, color, radius, border, width, shadow=False)
-        return
-    pygame.draw.rect(surface, color[:3], rect, border_radius=radius)
-    if border:
-        pygame.draw.rect(surface, border, rect, width, border_radius=radius)
-
-
-def panel(surface, rect, fill=(13, 25, 43, 215), radius=18, border=None, width=2, shadow=True, sheen=True):
-    """Painel translucido de verdade (alpha), com sombra suave e brilho superior."""
-    rect = pygame.Rect(rect)
-    key = ("panel", rect.w, rect.h, tuple(fill), radius, border, width, shadow, sheen)
-
-    def build():
-        pad = 16 if shadow else 0
-        surf = pygame.Surface((rect.w + pad * 2, rect.h + pad * 2), pygame.SRCALPHA)
-        if shadow:
-            for i in range(7):
-                grow = 7 - i
-                a = 11
-                pygame.draw.rect(surf, (0, 0, 0, a), (pad - grow, pad - grow + 6, rect.w + grow * 2, rect.h + grow * 2),
-                                 border_radius=radius + grow)
-        body = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
-        pygame.draw.rect(body, fill, (0, 0, rect.w, rect.h), border_radius=radius)
-        if sheen:
-            top = pygame.Surface((rect.w, max(2, rect.h // 2)), pygame.SRCALPHA)
-            for y in range(top.get_height()):
-                a = int(26 * (1 - y / top.get_height()))
-                pygame.draw.line(top, (255, 255, 255, a), (0, y), (rect.w, y))
-            mask = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
-            pygame.draw.rect(mask, (255, 255, 255, 255), (0, 0, rect.w, rect.h), border_radius=radius)
-            tmp = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
-            tmp.blit(top, (0, 0))
-            tmp.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-            body.blit(tmp, (0, 0))
-        if border:
-            pygame.draw.rect(body, border, (0, 0, rect.w, rect.h), width, border_radius=radius)
-        surf.blit(body, (pad, pad))
-        return surf
-
-    surf = cached(key, build)
-    pad = 16 if shadow else 0
-    surface.blit(surf, (rect.x - pad, rect.y - pad))
-
-
-def wrap_lines(value, font, max_width):
-    words = value.split()
-    lines, current = [], ""
-    for word in words:
-        candidate = (current + " " + word).strip()
-        if font.size(candidate)[0] <= max_width:
-            current = candidate
-        else:
-            if current:
-                lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    return lines
-
-
 def mouse_pos():
     try:
         return pygame.mouse.get_pos()
