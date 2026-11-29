@@ -1,313 +1,56 @@
-"""
-OPERACAO CAPTURA 2.0  |  QUICK LEARN
-Runner 2D educativo em Pygame.
+"""Coordena a partida e o loop do runner educativo Quick Learn."""
 
-Instalar:
-    py -3.13 -m pip install pygame==2.6.1
-
-Executar:
-    py -3.13 operacao_captura.py
-
-Controles:
-    ESPACO / SETA PARA CIMA: pular
-    1, 2, 3 ou clique: responder
-    1 a 7 ou clique: escolher personagem
-    L: abrir biblioteca de estudos (custa 1 bônus, dura 20 segundos)
-    ENTER: continuar
-    ESC: voltar / fechar
-"""
-
-import math
 import random
 import sys
-import webbrowser
-import pygame
-from .study_content import STUDY
-from .questions import QUESTIONS, randomized_question
-from .audio import SoundBank
-from .sprites import load_run_cycles, load_sprites
-from .drawing import (
-    cached,
-    darken,
-    draw_glow,
-    ease_in_out,
-    ease_out,
-    lighten,
-    mix,
-    panel,
-    text,
-    title_text,
-    wrap_lines,
-    draw_star
-)
-from .scene import GROUND_Y, draw_bg, draw_obstacle, level_thumb
-from .visual_config import (
-    CYAN, GOLD, GREEN, H, INK, LIME, MUTED, OUTLINE, PURPLE, RED, W, WHITE,
-)
-from .characters import CharacterRenderer, draw_item
-from .effects import Effects
-from .lesson_view import LessonView
-from .widgets import (
-    FONT_NAMES,
-    Widgets,
-    draw_coin,
-    draw_heart,
-    draw_icon,
-    fit_font,
-    make_font,
-    mouse_pos,
-)
 
-pygame.init()
+import pygame
+
+from . import match_view, menu_view
+from .audio import SoundBank
+from .challenges import special_action_text, special_for_checkpoint
+from .characters import CharacterRenderer
+from .controls import handle_click, handle_key
+from .display import GameDisplay
+from .effects import Effects
+from .game_config import (
+    DIFFICULTIES,
+    LANG_STYLE,
+    LANGUAGES,
+    OBSTACLE_SPAWN_FRAMES,
+    OBSTACLES_BY_LEVEL,
+    PLAYER_LABELS,
+    RUNNER_SEGMENT_MS,
+)
+from .lesson_view import LessonView
+from .match_stats import CAPTURE_GOAL, MatchStats
+from .questions import build_match_questions
+from .scene import GROUND_Y
+from .sprites import load_run_cycles, load_sprites
+from .study_content import STUDY
+from .visual_config import RED, W
+from .widgets import GameFonts, Widgets
 
 FPS = 60
-MAX_SCORE = 70
-CAPTURE_GOAL = 50
 STUDY_SECONDS = 20
-RUNNER_SEGMENT_MS = {"Facil": 6500, "Medio": 7500, "Dificil": 8500}
-OBSTACLE_SPAWN_FRAMES = {"Facil": (105, 145), "Medio": (78, 112), "Dificil": (56, 86)}
-# DISPLAY e a janela real; SCREEN e o quadro onde tudo e desenhado.
-# Isso permite aplicar tremor de tela, fade e efeitos finais sem mexer nas cenas.
-DISPLAY = pygame.display.set_mode((W, H), pygame.SCALED | pygame.RESIZABLE)
-SCREEN = pygame.Surface((W, H)).convert()
-pygame.display.set_caption("Operação Captura | Quick Learn")
-CLOCK = pygame.time.Clock()
-
-
-FONT = make_font(22)
-SMALL = make_font(17)
-TINY = make_font(14)
-BOLD = make_font(25, True)
-MID_BOLD = make_font(32, True)
-BTN_FONT = make_font(22, True)
-TITLE = make_font(52, True)
-HUGE = make_font(66, True)
-GIANT = make_font(92, True)
-CODE_FONT = pygame.font.SysFont("consolas,cascadiamono,dejavusansmono,couriernew", 18)
-
-
-SFX = SoundBank()
-
-
-# ---------------------------------------------------------------- Sprites
-SPRITES = load_sprites()
-RUN_CYCLES = load_run_cycles()
-
-LANGUAGES = ["Python", "Java", "C#", "API", "SQL"]
-
-PLAYER_OPTIONS = [
-    ("ANALISTA", "ANALISTA DE TI", CYAN),
-    ("JIU-JITSU-M", "JIU-JITSU MASC.", (122, 92, 210)),
-    ("JIU-JITSU-F", "JIU-JITSU FEM.", (220, 102, 168)),
-    ("nun", "RELIGIOSA", (102, 188, 126)),
-    ("MAROMBEIRO", "MAROMBEIRO", (232, 132, 62)),
-    ("MAROMBEIRA", "MAROMBEIRA", (218, 94, 130)),
-    ("police", "POLICIAL", (64, 164, 220)),
-]
-PLAYER_LABELS = {key: label for key, label, _ in PLAYER_OPTIONS}
-
-# Material autoral resumido, organizado em trilhas inspiradas na estrutura didatica
-# de tutoriais como W3Schools. Os links externos abrem o material complementar.
-STUDY_LEGACY = {
-    "Python": [
-        ("Variaveis", "Variaveis guardam valores que podem ser usados e alterados no programa.",
-         'nome = "Ana"\nidade = 20\nprint(nome, idade)',
-         "Use nomes claros. Python cria a variavel quando voce atribui um valor.",
-         "https://www.w3schools.com/python/python_variables.asp"),
-        ("Tipos de dados", "Os tipos definem a natureza do valor: inteiro, decimal, texto ou logico.",
-         'idade = 20       # int\npreco = 19.90    # float\nnome = "Leo"     # str\nativo = True     # bool',
-         "int: inteiro | float: decimal | str: texto | bool: verdadeiro/falso.",
-         "https://www.w3schools.com/python/python_datatypes.asp"),
-        ("Condicionais", "if, elif e else permitem executar caminhos diferentes conforme uma condicao.",
-         'pontos = 80\nif pontos >= 75:\n    print("Capturado")\nelse:\n    print("Escapou")',
-         "A indentacao define o bloco que pertence a cada condicao.",
-         "https://www.w3schools.com/python/python_conditions.asp"),
-        ("Repeticoes", "for percorre sequencias. while repete enquanto uma condicao for verdadeira.",
-         'for numero in range(3):\n    print(numero)\n\ncontador = 0\nwhile contador < 3:\n    contador += 1',
-         "Cuidado com loops while sem uma condicao que possa terminar.",
-         "https://www.w3schools.com/python/python_while_loops.asp"),
-        ("Funcoes", "Funcoes agrupam instrucoes reutilizaveis e podem receber parametros.",
-         'def somar(a, b):\n    return a + b\n\nresultado = somar(2, 3)\nprint(resultado)',
-         "def declara a funcao. return devolve um resultado para quem chamou.",
-         "https://www.w3schools.com/python/python_functions.asp"),
-    ],
-    "Java": [
-        ("Variaveis", "Em Java, a variavel e declarada com um tipo antes do nome.",
-         'int idade = 20;\ndouble preco = 19.90;\nString nome = "Ana";\nboolean ativo = true;',
-         "Java e uma linguagem estaticamente tipada: o tipo faz parte da declaracao.",
-         "https://www.w3schools.com/java/java_variables.asp"),
-        ("Condicionais", "if e else executam blocos diferentes de acordo com uma expressao booleana.",
-         'int pontos = 80;\nif (pontos >= 75) {\n    System.out.println("Capturado");\n} else {\n    System.out.println("Escapou");\n}',
-         "Em Java, blocos de codigo normalmente ficam entre chaves.",
-         "https://www.w3schools.com/java/java_conditions.asp"),
-        ("Loops", "for e while repetem instrucoes sem precisar copiar o mesmo codigo.",
-         'for (int i = 0; i < 3; i++) {\n    System.out.println(i);\n}\n\nint n = 0;\nwhile (n < 3) n++;',
-         "No for classico, observe inicializacao, condicao e atualizacao.",
-         "https://www.w3schools.com/java/java_while_loop.asp"),
-        ("Metodos", "Metodos organizam comportamentos e podem receber parametros e retornar valores.",
-         'static int somar(int a, int b) {\n    return a + b;\n}\n\nint total = somar(2, 3);',
-         "O tipo antes do nome indica o tipo de retorno. void significa sem retorno.",
-         "https://www.w3schools.com/java/java_methods.asp"),
-    ],
-    "C#": [
-        ("Variaveis", "Variaveis armazenam dados. C# exige que o tipo seja conhecido.",
-         'int idade = 20;\ndouble preco = 19.90;\nstring nome = "Ana";\nbool ativo = true;',
-         "int, double, string e bool sao tipos comuns em programas C#.",
-         "https://www.w3schools.com/cs/cs_variables.php"),
-        ("Condicionais", "if, else if e else permitem escolher qual bloco sera executado.",
-         'int pontos = 80;\nif (pontos >= 75)\n{\n    Console.WriteLine("Capturado");\n}\nelse\n{\n    Console.WriteLine("Escapou");\n}',
-         "Use == para comparar igualdade. Um unico = atribui um valor.",
-         "https://www.w3schools.com/cs/cs_conditions.php"),
-        ("Repeticoes", "for e while repetem comandos de acordo com uma condicao.",
-         'for (int i = 0; i < 3; i++)\n{\n    Console.WriteLine(i);\n}',
-         "O contador normalmente comeca em zero e aumenta a cada iteracao.",
-         "https://www.w3schools.com/cs/cs_for_loop.php"),
-        ("Metodos", "Metodos agrupam uma tarefa e podem retornar um resultado.",
-         'static int Somar(int a, int b)\n{\n    return a + b;\n}\n\nint total = Somar(2, 3);',
-         "Em C#, nomes de metodos costumam usar PascalCase.",
-         "https://www.w3schools.com/cs/cs_methods.php"),
-    ],
-    "API": [
-        ("O que e uma API?", "API e uma interface que permite que sistemas conversem e compartilhem funcionalidades ou dados.",
-         "Aplicativo -> requisicao HTTP -> API -> servidor\nServidor -> resposta JSON -> aplicativo",
-         "Uma API define regras de comunicacao. Uma Web API e acessada pela web.",
-         "https://www.w3schools.com/whatis/whatis_api.asp"),
-        ("Metodos HTTP", "Metodos HTTP indicam a acao desejada sobre um recurso.",
-         "GET     consultar dados\nPOST    criar/enviar dados\nPUT     atualizar um recurso\nDELETE  remover um recurso",
-         "GET costuma consultar. POST costuma criar. PUT atualiza. DELETE remove.",
-         "https://www.w3schools.com/tags/ref_httpmethods.asp"),
-        ("JSON", "JSON e um formato textual leve para trocar dados entre sistemas.",
-         '{\n  "nome": "Ana",\n  "idade": 20,\n  "ativo": true\n}',
-         "JSON usa pares chave/valor. Textos ficam entre aspas duplas.",
-         "https://www.w3schools.com/js/js_json_intro.asp"),
-        ("Status HTTP", "O codigo de status informa o resultado de uma requisicao.",
-         "200 OK       sucesso\n201 Created  criado\n400 Bad Request\n401 Unauthorized\n404 Not Found\n500 Server Error",
-         "O status ajuda a identificar se a requisicao funcionou ou qual erro ocorreu.",
-         "https://www.w3schools.com/tags/ref_httpmessages.asp"),
-    ],
-    "SQL": [
-        ("SELECT", "SELECT consulta colunas de uma tabela em um banco de dados.",
-         "SELECT nome, idade\nFROM usuarios;",
-         "SELECT * consulta todas as colunas. Prefira listar colunas quando possivel.",
-         "https://www.w3schools.com/sql/sql_select.asp"),
-        ("WHERE", "WHERE filtra registros de acordo com uma condicao.",
-         "SELECT nome\nFROM usuarios\nWHERE idade >= 18;",
-         "WHERE reduz os resultados para as linhas que atendem ao criterio.",
-         "https://www.w3schools.com/sql/sql_where.asp"),
-        ("INSERT", "INSERT INTO adiciona novos registros a uma tabela.",
-         "INSERT INTO usuarios (nome, idade)\nVALUES ('Ana', 20);",
-         "Informe as colunas e os valores correspondentes na mesma ordem.",
-         "https://www.w3schools.com/sql/sql_insert.asp"),
-        ("JOIN", "JOIN combina registros relacionados entre duas ou mais tabelas.",
-         "SELECT pedidos.id, clientes.nome\nFROM pedidos\nINNER JOIN clientes\nON pedidos.cliente_id = clientes.id;",
-         "INNER JOIN retorna registros que possuem correspondencia nos dois lados.",
-         "https://www.w3schools.com/sql/sql_join.asp"),
-    ],
-}
-
-SPECIALS = {
-    3: ("JIU-JITSU", "Lutador de Jiu-Jitsu", "faixa",
-        "O policial improvisou um golpe de faixa!"),
-    6: ("MAROMBEIRO", "Marombeiro", "halter",
-        "O policial transformou o halter em prova do crime!"),
-    9: ("ANALISTA", "Analista de TI", "notebook",
-        "O policial fechou o chamado usando o notebook!"),
-}
-
-# Somente o policial mistura os tres estilos acima. Os demais herois usam
-# exclusivamente o golpe que combina com o personagem escolhido.
-PLAYER_SPECIALS = {
-    "JIU-JITSU-M": ("JIU-JITSU", "Lutador de Jiu-Jitsu", "faixa", "O lutador encaixou a faixa com técnica!"),
-    "JIU-JITSU-F": ("JIU-JITSU", "Lutadora de Jiu-Jitsu", "faixa", "A lutadora aplicou pressão com a faixa!"),
-    "MAROMBEIRO": ("MAROMBEIRO", "Marombeiro", "halter", "O marombeiro lançou o halter com força total!"),
-    "MAROMBEIRA": ("MAROMBEIRA", "Marombeira", "halter", "A marombeira mostrou que o treino estava pago!"),
-    "ANALISTA": ("ANALISTA", "Analista de TI", "notebook", "O analista ativou o firewall físico!"),
-    "nun": ("RELIGIOSA", "Religiosa", "luz", "A religiosa lançou um choque de consciência!"),
-}
-
-MAPS = {
-    "Facil": {"sky": (139, 205, 239), "far": (111, 164, 157), "ground": (75, 151, 93), "road": (62, 67, 78), "name": "BAIRRO"},
-    "Medio": {"sky": (105, 143, 180), "far": (73, 99, 126), "ground": (68, 111, 83), "road": (49, 55, 68), "name": "CENTRO URBANO"},
-    "Dificil": {"sky": (17, 25, 55), "far": (34, 44, 78), "ground": (39, 80, 67), "road": (30, 34, 48), "name": "CIDADE NOTURNA"},
-}
-
-
-# ---------------------------------------------------------------- Textos de interface
-DIFF_INFO = {
-    "Facil": {"label": "FÁCIL", "desc": "Conceitos introdutórios\ne estruturas básicas", "stars": 1, "color": GREEN},
-    "Medio": {"label": "MÉDIO", "desc": "Aplicação dos fundamentos\ne leitura de código", "stars": 2, "color": CYAN},
-    "Dificil": {"label": "DIFÍCIL", "desc": "Raciocínio lógico e\ncombinação de conceitos", "stars": 3, "color": PURPLE},
-}
-MAP_LABEL = {"Facil": "BAIRRO", "Medio": "CENTRO URBANO", "Dificil": "CIDADE NOTURNA"}
-LANG_STYLE = {
-    "Python": ((53, 114, 165), "Py", "Simples e popular", "py"),
-    "Java": ((231, 111, 40), "Jv", "Orientada a objetos", "java"),
-    "C#": ((124, 82, 196), "C#", "Ecossistema .NET", "cs"),
-    "API": ((30, 170, 140), "{ }", "Sistemas conversando", "http"),
-    "SQL": ((52, 152, 219), "DB", "Consulta de dados", "sql"),
-}
-SPECIAL_SHOUT = {
-    "JIU-JITSU": ("OSSSSSSS!", "Minha escala não cobria isso!"),
-    "MAROMBEIRO": ("Seu frango!", "Essa ocorrência veio pesada!"),
-    "ANALISTA": ("Abre o chamado!", "Meu sistema caiu!"),
-}
-PLAYER_SHOUTS = {
-    "JIU-JITSU-M": ("OSSSSSSS! Faixa nele!", "Rapaz... essa raspagem doeu!"),
-    "JIU-JITSU-F": ("OSSSSSSS! Agora é pressão!", "Calma! Pegou na minha faixa!"),
-    "MAROMBEIRO": ("Seu frango! Aguenta esse halter!", "Era dia de descanso!"),
-    "MAROMBEIRA": ("Treino pago! Segura esse halter!", "Ai! Hoje era treino leve!"),
-    "ANALISTA": ("Abre o chamado! Prioridade máxima!", "Deu tela azul em mim!"),
-    "nun": ("Choque de consciência!", "Misericórdia! Essa doeu na alma!"),
-}
-PLAYER_ACTION_TEXT = {
-    "JIU-JITSU-M": ("O lutador finalizou com a faixa: técnica em produção!", "O ladrão contra-atacou e o lutador conheceu o asfalto de perto!"),
-    "JIU-JITSU-F": ("A lutadora dominou com a faixa: pressão sem perder a pose!", "O ladrão surpreendeu; ela já pediu revanche no tatame!"),
-    "MAROMBEIRO": ("O halter voou e o treino virou operação policial!", "O peso voltou; até o marombeiro pediu intervalo!"),
-    "MAROMBEIRA": ("A marombeira lançou o halter e provou que o treino estava pago!", "O halter voltou; hoje o treino ficou pesado de verdade!"),
-    "ANALISTA": ("O notebook virou firewall físico: chamado resolvido!", "O contra-ataque causou tela azul no analista!"),
-    "nun": ("O choque de consciência acertou em cheio!", "O contra-ataque veio forte: misericórdia, que pancada!"),
-}
-POLICE_HURT_TEXT = {
-    "JIU-JITSU": "O ladrão devolveu a faixa e enrolou a ocorrência!",
-    "MAROMBEIRO": "O halter voltou; essa ocorrência estava pesada demais!",
-    "ANALISTA": "O ladrão respondeu o chamado e derrubou o sistema do policial!",
-}
-OBSTACLES_BY_LEVEL = {
-    "Facil": ["BURACO", "CONE", "CACHORRO", "LIXEIRA"],
-    "Medio": ["BURACO", "MURO", "CARRO", "CACHORRO", "CONE", "LIXEIRA", "BARREIRA"],
-    "Dificil": ["BURACO", "MURO", "CARRO", "CACHORRO", "CONE", "BARREIRA", "CARRO", "MURO"],
-}
-
-# ---------------------------------------------------------------- Efeitos (particulas, tremor, textos flutuantes)
-FX = Effects(MID_BOLD)
-
-# ---------------------------------------------------------------- Itens dos personagens especiais
-def dim(surface, alpha):
-    overlay = cached(("dim", alpha), lambda: _make_dim(alpha))
-    surface.blit(overlay, (0, 0))
-
-
-def _make_dim(alpha):
-    surf = pygame.Surface((W, H), pygame.SRCALPHA)
-    surf.fill((6, 10, 22, alpha))
-    return surf
+EFFECT_STATES = ("runner", "question", "action", "result")
 
 
 class OperationCapture:
     def __init__(self):
+        pygame.init()
+        self.display = GameDisplay()
+        self.clock = pygame.time.Clock()
+        self.fonts = GameFonts()
+        self.sound = SoundBank()
+        self.characters = CharacterRenderer(load_sprites(), load_run_cycles())
+        self.effects = Effects(self.fonts.heading)
+
         self.state = "home"
         self.selected_language = "Python"
         self.difficulty = "Facil"
         self.pending_difficulty = "Facil"
         self.selected_player = "police"
-        self.score = 0
-        self.bonuses = 0
-        self.lives = 3
-        self.correct_answers = 0
-        self.wrong_answers = 0
-        self.obstacles_avoided = 0
-        self.collisions = 0
-        self.jumps = 0
+        self.stats = MatchStats()
         self.q_index = 0
         self.questions = []
         self.previous_question_order = []
@@ -346,7 +89,6 @@ class OperationCapture:
         self.pause_snapshot = None
         self.briefing_button = pygame.Rect(0, 0, 0, 0)
         self.pause_button = pygame.Rect(0, 0, 0, 0)
-        self.fine_font = pygame.font.SysFont(FONT_NAMES, 15)
         # estado visual
         self.score_disp = 0.0
         self.heart_anim = {}
@@ -362,45 +104,28 @@ class OperationCapture:
         self.learn_modules_rects = []
         self.result_buttons = []
         self.back_rect = pygame.Rect(0, 0, 0, 0)
-        self.characters = CharacterRenderer(SPRITES, RUN_CYCLES)
         self.widgets = Widgets(
-            small=SMALL,
-            tiny=TINY,
-            bold=BOLD,
-            lang_style=LANG_STYLE
+            small=self.fonts.small,
+            tiny=self.fonts.tiny,
+            bold=self.fonts.bold,
+            lang_style=LANG_STYLE,
         )
         self.lesson_view = LessonView(
             widgets=self.widgets,
-            body_font=FONT,
-            heading_font=MID_BOLD,
-            code_font=CODE_FONT
+            body_font=self.fonts.body,
+            heading_font=self.fonts.heading,
+            code_font=self.fonts.code,
         )
 
-    # ------------------------------------------------------------ logica
     def start(self, difficulty, language=None):
         self.difficulty = difficulty
         self.pending_difficulty = difficulty
         self.selected_language = language or self.selected_language
-        # Cada partida usa dez perguntas únicas da linguagem escolhida.
-        # A sequência das perguntas e a posição das alternativas mudam.
-        pool = [q for q in QUESTIONS if q[0] == self.selected_language]
-        selected = random.sample(pool, 10) if len(pool) >= 10 else list(pool)
-        order = [question[1] for question in selected]
-        if order == self.previous_question_order and len(selected) > 1:
-            selected = selected[1:] + selected[:1]
-            order = [question[1] for question in selected]
-        self.previous_question_order = order
-        self.questions = [randomized_question(question) for question in selected]
-        # As tres especiais sao posicionadas nos checkpoints 3, 6 e 9.
-        self.score = 0
-        self.bonuses = 0
+        self.questions, self.previous_question_order = build_match_questions(
+            self.selected_language, self.previous_question_order,
+        )
+        self.stats = MatchStats()
         self.score_disp = 0.0
-        self.lives = 3
-        self.correct_answers = 0
-        self.wrong_answers = 0
-        self.obstacles_avoided = 0
-        self.collisions = 0
-        self.jumps = 0
         self.result_sound_played = False
         self.q_index = 0
         self.speed = {"Facil": 6.0, "Medio": 7.2, "Dificil": 8.5}[difficulty]
@@ -414,38 +139,17 @@ class OperationCapture:
         self.land_squash = 1.0
         if hasattr(self, "runner_checkpoint"):
             del self.runner_checkpoint
-        FX.particles.clear()
-        FX.floaters.clear()
-        FX.rings.clear()
+        self.effects.particles.clear()
+        self.effects.floaters.clear()
+        self.effects.rings.clear()
         self.prepare_question()
         self.state = "briefing"
 
     def current_special(self):
-        """Retorna o golpe especial correto para o personagem selecionado."""
-        checkpoint = SPECIALS.get(self.q_index + 1)
-        if checkpoint is None:
-            return None
-        if self.selected_player == "police":
-            return checkpoint
-        return PLAYER_SPECIALS.get(self.selected_player, checkpoint)
-
-    def special_dialogue(self, special):
-        if self.selected_player == "police":
-            return SPECIAL_SHOUT[special[0]]
-        return PLAYER_SHOUTS.get(self.selected_player, ("Toma essa!", "Essa doeu!"))
-
-    def special_action_text(self, correct, special):
-        if self.selected_player == "police":
-            return special[3] if correct else POLICE_HURT_TEXT[special[0]]
-        messages = PLAYER_ACTION_TEXT.get(self.selected_player, (special[3], "O contra-ataque acertou!"))
-        return messages[0 if correct else 1]
+        return special_for_checkpoint(self.q_index + 1, self.selected_player)
 
     def player_label(self):
         return PLAYER_LABELS.get(self.selected_player, "POLICIAL")
-
-    def accuracy(self):
-        answered = self.correct_answers + self.wrong_answers
-        return round(self.correct_answers * 100 / answered) if answered else 0
 
     def toggle_pause(self):
         now = pygame.time.get_ticks()
@@ -466,23 +170,21 @@ class OperationCapture:
             return
         self.pause_return_state = self.state
         self.pause_started = now
-        self.pause_snapshot = SCREEN.copy()
+        self.pause_snapshot = self.display.screen.copy()
         self.state = "paused"
 
     def toggle_fullscreen(self):
-        global DISPLAY
         self.fullscreen = not self.fullscreen
-        flags = pygame.SCALED | (pygame.FULLSCREEN if self.fullscreen else pygame.RESIZABLE)
         try:
-            DISPLAY = pygame.display.set_mode((W, H), flags)
+            self.display.set_mode(fullscreen=self.fullscreen)
         except pygame.error:
             self.fullscreen = False
-            DISPLAY = pygame.display.set_mode((W, H), pygame.SCALED | pygame.RESIZABLE)
+            self.display.set_mode(fullscreen=False)
 
     def prepare_question(self):
         if self.q_index >= 10:
             self.state = "result"
-            self.result_win = self.score >= CAPTURE_GOAL
+            self.result_win = self.stats.score >= CAPTURE_GOAL
             self.result_reason = "Você capturou o ladrão!" if self.result_win else "O ladrão conseguiu escapar."
             return
         self.state = "question"
@@ -497,10 +199,10 @@ class OperationCapture:
     def jump(self):
         if self.state == "runner" and self.jump_y == 0:
             self.jump_v = 18
-            self.jumps += 1
-            SFX.play("jump")
-            FX.dust(175 + 40, GROUND_Y, 5)
-            FX.ring(175 + 44, GROUND_Y - 4, (255, 255, 255), 46, 16)
+            self.stats.jumps += 1
+            self.sound.play("jump")
+            self.effects.dust(175 + 40, GROUND_Y, 5)
+            self.effects.ring(175 + 44, GROUND_Y - 4, (255, 255, 255), 46, 16)
 
     def begin_runner(self):
         """Inicia um trecho jogável longo o bastante para os obstáculos chegarem."""
@@ -520,28 +222,24 @@ class OperationCapture:
         special = self.current_special()
         now = pygame.time.get_ticks()
         self._impact_fired = False
+        self.stats.record_answer(correct=self.answer_correct, special=bool(special))
         if self.answer_correct:
-            self.correct_answers += 1
             if special:
-                self.bonuses += 1
                 self.feedback = "CORRETO! +1 bônus de consulta. Nenhum ponto foi alterado."
-                self.action_label = self.special_action_text(True, special)
-                SFX.play("bonus")
+                self.action_label = special_action_text(self.selected_player, True, special)
+                self.sound.play("bonus")
             else:
-                self.score += 10
                 self.feedback = "CORRETO! +10 pontos. Obstáculo superado!"
                 self.action_label = "Boa! Você passou pelo obstáculo."
-                SFX.play("correct")
+                self.sound.play("correct")
             self.action_duration = 4200 if special else 1200
         else:
-            self.wrong_answers += 1
-            self.lives -= 1
-            self.heart_anim[max(0, self.lives)] = 34
+            self.heart_anim[max(0, self.stats.lives)] = 34
             self.feedback = f"INCORRETO. Resposta correta: {self.current[2][correct]}."
-            SFX.play("wrong")
+            self.sound.play("wrong")
             self.hit_obstacle = random.choice(["CONE", "LIXEIRA", "BARREIRA", "CACHORRO"])
             if special:
-                self.action_label = self.special_action_text(False, special)
+                self.action_label = special_action_text(self.selected_player, False, special)
             else:
                 self.action_label = "O obstáculo atingiu seu personagem! -1 vida."
             self.action_duration = 4600 if special else 1400
@@ -552,11 +250,10 @@ class OperationCapture:
     def open_study(self):
         if self.state not in ("question", "runner"):
             return
-        if self.bonuses < 1:
+        if not self.stats.spend_bonus():
             self.study_message = "Conquiste um bônus acertando um desafio especial."
-            FX.pop_text("Sem bônus!", 640, 330, RED, BOLD, 50)
+            self.effects.pop_text("Sem bônus!", 640, 330, RED, self.fonts.bold, 50)
             return
-        self.bonuses -= 1
         self.study_cost_paid = True
         self.study_until = pygame.time.get_ticks() + STUDY_SECONDS * 1000
         self.study_return_state = self.state
@@ -566,17 +263,16 @@ class OperationCapture:
 
     def on_hit(self):
         """Efeitos visuais quando um obstaculo atinge o policial no trecho de corrida."""
-        self.collisions += 1
-        SFX.play("hit")
-        self.heart_anim[max(0, self.lives)] = 34
+        self.sound.play("hit")
+        self.heart_anim[max(0, self.stats.lives)] = 34
         self.hit_flash = 1.0
-        FX.kick(13)
-        FX.flash_screen((255, 70, 70), .45)
-        FX.stars(215, GROUND_Y - 90, 9)
-        FX.pop_text("-1 VIDA", 230, GROUND_Y - 170, RED, MID_BOLD)
+        self.effects.kick(13)
+        self.effects.flash_screen((255, 70, 70), .45)
+        self.effects.stars(215, GROUND_Y - 90, 9)
+        self.effects.pop_text("-1 VIDA", 230, GROUND_Y - 170, RED, self.fonts.heading)
 
     def end_by_lives(self):
-        FX.particles = [p for p in FX.particles if p[9] != "paper"]
+        self.effects.particles = [p for p in self.effects.particles if p[9] != "paper"]
         self.state = "result"
         self.result_win = False
         self.result_reason = "Seu personagem ficou sem energia. O ladrão escapou."
@@ -586,10 +282,10 @@ class OperationCapture:
             return
         self.tick += 1
         self.state_tick += 1
-        FX.update()
-        self.score_disp += (self.score - self.score_disp) * 0.18
-        if abs(self.score - self.score_disp) < .05:
-            self.score_disp = float(self.score)
+        self.effects.update()
+        self.score_disp += (self.stats.score - self.score_disp) * 0.18
+        if abs(self.stats.score - self.score_disp) < .05:
+            self.score_disp = float(self.stats.score)
         for k in list(self.heart_anim):
             self.heart_anim[k] -= 1
             if self.heart_anim[k] <= 0:
@@ -605,13 +301,13 @@ class OperationCapture:
                     self.action_start = now
                     self.action_until = now + self.action_duration
                     self.state = "action"
-                elif self.lives <= 0:
+                elif self.stats.lives <= 0:
                     self.end_by_lives()
                 else:
                     self.q_index += 1
                     if self.q_index >= 10:
                         self.state = "result"
-                        self.result_win = self.score >= CAPTURE_GOAL
+                        self.result_win = self.stats.score >= CAPTURE_GOAL
                         self.result_reason = "Você capturou o ladrão!" if self.result_win else "O ladrão conseguiu escapar."
                     else:
                         self.begin_runner()
@@ -627,9 +323,9 @@ class OperationCapture:
                     self.jump_v = 0
             if was_air and self.jump_y == 0:
                 self.land_squash = 0.82
-                FX.dust(215, GROUND_Y, 6)
+                self.effects.dust(215, GROUND_Y, 6)
             if self.jump_y == 0 and self.tick % 5 == 0:
-                FX.dust(165, GROUND_Y - 2, 1)
+                self.effects.dust(165, GROUND_Y - 2, 1)
             self.spawn_timer += 1
             spawn_min, spawn_max = OBSTACLE_SPAWN_FRAMES[self.difficulty]
             if self.spawn_timer > random.randint(spawn_min, spawn_max):
@@ -647,337 +343,38 @@ class OperationCapture:
                     if obstacle[0] == "MURO":
                         safe_jump = self.jump_y > 105
                     if not safe_jump:
-                        self.lives -= 1
+                        self.stats.record_collision()
                         self.on_hit()
                         self.obstacles.remove(obstacle)
-                        if self.lives <= 0:
+                        if self.stats.lives <= 0:
                             self.end_by_lives()
                         break
                     else:
-                        self.obstacles_avoided += 1
+                        self.stats.obstacles_avoided += 1
                         self.obstacles.remove(obstacle)
             if hasattr(self, "runner_checkpoint") and pygame.time.get_ticks() >= self.runner_checkpoint:
                 del self.runner_checkpoint
                 self.prepare_question()
             if self.q_index >= 10:
                 self.state = "result"
-                self.result_win = self.score >= CAPTURE_GOAL
+                self.result_win = self.stats.score >= CAPTURE_GOAL
         elif self.state == "action":
             self.runner_scroll += self.speed * 0.15
             if pygame.time.get_ticks() >= self.action_until:
-                if self.lives <= 0:
+                if self.stats.lives <= 0:
                     self.end_by_lives()
                 else:
                     self.q_index += 1
                     if self.q_index >= 10:
                         self.state = "result"
-                        self.result_win = self.score >= CAPTURE_GOAL
+                        self.result_win = self.stats.score >= CAPTURE_GOAL
                         self.result_reason = "Você capturou o ladrão!" if self.result_win else "O ladrão conseguiu escapar."
                     else:
                         self.begin_runner()
 
-    # ------------------------------------------------------------ HUD
-    def draw_hud(self):
-        diff = DIFF_INFO[self.difficulty]
-        # mapa + dificuldade
-        panel(SCREEN, (24, 14, 330, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
-        pygame.draw.rect(SCREEN, diff["color"], (36, 26, 6, 36), border_radius=3)
-        text(SCREEN, MAP_LABEL[self.difficulty], BOLD, WHITE, (54, 20), shadow=True)
-        self.widgets.pill(SCREEN, (54, 48, 78, 20), diff["label"], diff["color"], TINY, INK)
-        self.widgets.draw_lang_badge(SCREEN, self.selected_language, (316, 44), 36)
-        # pontuacao e meta
-        panel(SCREEN, (370, 14, 540, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
-        draw_coin(SCREEN, 398, 44, 15)
-        text(SCREEN, "PONTOS", TINY, MUTED, (422, 18))
-        shown = int(round(self.score_disp))
-        num = text(SCREEN, str(shown), MID_BOLD, GOLD, (420, 30), shadow=True)
-        text(SCREEN, f"/{MAX_SCORE}", SMALL, MUTED, (num.right + 4, 44))
-        bx, by, bw, bh = 560, 44, 320, 14
-        pygame.draw.rect(SCREEN, (30, 44, 66), (bx, by, bw, bh), border_radius=7)
-        fill = int(bw * min(1.0, self.score_disp / MAX_SCORE))
-        reached = self.score_disp >= CAPTURE_GOAL
-        if fill > 0:
-            pygame.draw.rect(SCREEN, GOLD if reached else CYAN, (bx, by, fill, bh), border_radius=7)
-            pygame.draw.rect(SCREEN, lighten(GOLD if reached else CYAN, .45), (bx + 4, by + 2, max(0, fill - 8), 3), border_radius=2)
-        goal_x = bx + int(bw * CAPTURE_GOAL / MAX_SCORE)
-        pygame.draw.line(SCREEN, WHITE, (goal_x, by - 6), (goal_x, by + bh + 6), 2)
-        text(SCREEN, f"META {CAPTURE_GOAL}" + ("  ✔" if reached else ""), TINY, LIME if reached else WHITE, (goal_x, 27), True)
-        pygame.draw.rect(SCREEN, (90, 110, 140), (bx, by, bw, bh), 1, border_radius=7)
-        # vidas
-        panel(SCREEN, (926, 14, 170, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
-        for i in range(3):
-            anim = self.heart_anim.get(i, 0)
-            pulse = (anim / 34) * 0.55 if anim else 0.0
-            draw_heart(SCREEN, 966 + i * 46, 45, 34, i < self.lives, pulse if i >= self.lives else 0.0)
-        # fase
-        panel(SCREEN, (1110, 14, 146, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
-        text(SCREEN, "FASE", TINY, MUTED, (1183, 20), True)
-        text(SCREEN, f"{min(self.q_index + 1, 10)}/10", BOLD, WHITE, (1183, 46), True, shadow=True)
-
-    def draw_hint_chips(self):
-        panel(SCREEN, (24, 86, 340, 40), (13, 24, 42, 200), 20, None, 0, shadow=False)
-        self.widgets.keycap(SCREEN, "ESPAÇO", (78, 106), TINY, 62)
-        text(SCREEN, "ou", TINY, MUTED, (126, 98))
-        self.widgets.keycap(SCREEN, "↑", (160, 106), SMALL, 30)
-        text(SCREEN, "PULAR OBSTÁCULOS", TINY, WHITE, (186, 98))
-        panel(SCREEN, (1006, 86, 250, 40), (13, 24, 42, 200), 20, None, 0, shadow=False)
-        self.widgets.keycap(SCREEN, "L", (1034, 106), TINY, 30)
-        text(SCREEN, "BIBLIOTECA", TINY, WHITE, (1056, 98))
-        self.widgets.pill(SCREEN, (1160, 94, 84, 24), f"BÔNUS {self.bonuses}", (146, 108, 24), TINY, WHITE)
-        panel(SCREEN, (544, 86, 192, 30), (13, 24, 42, 190), 15, None, 0, shadow=False)
-        self.widgets.keycap(SCREEN, "P", (568, 101), TINY, 24)
-        text(SCREEN, "PAUSA", TINY, WHITE, (586, 93))
-        self.widgets.keycap(SCREEN, "M", (654, 101), TINY, 24)
-        text(SCREEN, "SOM", TINY, WHITE, (672, 93))
-
-    def thief_x(self):
-        return 1050 - min(self.score_disp, MAX_SCORE) * 1.65
-
-    def draw_track(self):
-        """Barra de perseguicao: o policial se aproxima do ladrao a cada fase."""
-        x0, x1, y = 330, 950, 690
-        panel(SCREEN, (x0 - 60, y - 22, x1 - x0 + 120, 44), (9, 16, 30, 205), 22, None, 0, shadow=False)
-        pygame.draw.rect(SCREEN, (34, 50, 72), (x0, y - 5, x1 - x0, 10), border_radius=5)
-        frac = min(1.0, self.q_index / 10)
-        pygame.draw.rect(SCREEN, CYAN, (x0, y - 5, int((x1 - x0) * frac), 10), border_radius=5)
-        for i in range(1, 11):
-            cx = x0 + int((x1 - x0) * i / 10)
-            special = i in SPECIALS
-            if special:
-                draw_star(SCREEN, cx, y, 9, GOLD if i <= self.q_index else (120, 104, 60), OUTLINE)
-            else:
-                pygame.draw.circle(SCREEN, WHITE if i <= self.q_index else (70, 90, 118), (cx, y), 4)
-        SCREEN.blit(self.characters.avatar(self.selected_player, 34), (x0 - 52 + int((x1 - x0) * frac), y - 17))
-        SCREEN.blit(self.characters.avatar("thief", 34), (x1 + 18, y - 17))
-
-    # ------------------------------------------------------------ cenas de corrida
-    def draw_runner(self, characters=True, ui=True, track=True):
-        running = self.state == "runner" and not self.reduced_motion
-        draw_bg(SCREEN, self.difficulty, self.runner_scroll, self.tick, speed_lines=running)
-        if ui:
-            self.draw_hud()
-            if track:
-                self.draw_hint_chips()
-                self.draw_track()
-        if not characters:
-            return
-        for kind, x in self.obstacles:
-            draw_obstacle(SCREEN, kind, x, GROUND_Y, self.tick)
-        in_air = self.jump_y > 0
-        self.characters.draw_person(SCREEN, 175, GROUND_Y, "police", self.tick, self.jump_y, 1.05,
-                    self.selected_player, vy=self.jump_v if in_air else 0.0,
-                    squash=self.land_squash, flash=self.hit_flash, running=running)
-        tx = self.thief_x()
-        self.characters.draw_person(SCREEN, tx, GROUND_Y, "thief", self.tick + 9, 0, .95, running=running)
-        if ui:
-            self.widgets.draw_name_tag(SCREEN, 175 + int(42 * 1.05), GROUND_Y + 22, self.player_label(), CYAN)
-            self.widgets.draw_name_tag(SCREEN, int(tx + 42 * .95), GROUND_Y + 22, "LADRÃO", RED)
-
-    def option_rect(self, i):
-        return pygame.Rect(292, 312 + i * 54, 696, 46)
-
-    def draw_question(self):
-        self.draw_runner()
-        dim(SCREEN, 28)
-        lang, question, options, correct = self.current
-        special = self.current_special()
-        accent = GOLD if special else CYAN
-        card = pygame.Rect(250, 132, 780, 440)
-        panel(SCREEN, card, (12, 22, 40, 184), 24, accent, 3)
-        self.widgets.draw_lang_badge(SCREEN, lang, (292 + 16, 168), 34)
-        text(SCREEN, lang.upper(), BOLD, WHITE, (336, 152), shadow=True)
-        # progresso das 10 perguntas
-        for i in range(10):
-            cx = 786 + i * 24
-            n = i + 1
-            if n in SPECIALS:
-                draw_star(SCREEN, cx, 168, 10, GOLD if n <= self.q_index else (100, 88, 52), OUTLINE if n == self.q_index + 1 else None)
-            else:
-                col = CYAN if n <= self.q_index else (46, 66, 92)
-                pygame.draw.circle(SCREEN, col, (cx, 168), 6)
-            if n == self.q_index + 1:
-                pygame.draw.circle(SCREEN, WHITE, (cx, 168), 11, 2)
-        if special:
-            self.widgets.pill(SCREEN, (292, 192, 330, 24), f"ESPECIAL +1 BÔNUS  ·  {special[0]}", (122, 78, 160), TINY)
-            text(SCREEN, f"PERGUNTA {self.q_index + 1} DE 10", TINY, MUTED, (650, 197))
-        else:
-            text(SCREEN, f"PERGUNTA {self.q_index + 1} DE 10   ·   DESAFIO DE PROGRAMAÇÃO", TINY, MUTED, (292, 197))
-        wrap_w = 560 if special else 690
-        for i, line in enumerate(wrap_lines(question, BOLD, wrap_w)[:2]):
-            text(SCREEN, line, BOLD, WHITE, (292, 226 + i * 34), shadow=True)
-        if special:
-            draw_glow(SCREEN, (930, 262), 90, GOLD, .9)
-            self.characters.draw_person(SCREEN, 892, 322, "police", self.tick, 0, .8, self.selected_player)
-        for i, option in enumerate(options):
-            rect = self.option_rect(i)
-            hov = rect.collidepoint(mouse_pos())
-            if self.answered and i == correct:
-                fill, border = (39, 133, 104, 205), GREEN
-            elif self.answered and self.selected == i:
-                fill, border = (142, 48, 62, 215), RED
-            elif hov:
-                fill, border = (48, 104, 134, 205), accent
-            else:
-                fill, border = (30, 62, 86, 178), (82, 118, 143)
-            r = rect.move(6 if hov else 0, 0)
-            panel(SCREEN, r, fill, 12, border, 2, shadow=False, sheen=False)
-            pygame.draw.circle(SCREEN, accent if hov or self.selected == i else (92, 128, 156), (r.x + 28, r.centery), 15)
-            text(SCREEN, str(i + 1), SMALL, INK, (r.x + 28, r.centery), True)
-            text(SCREEN, option, FONT, WHITE, (r.x + 56, r.centery - 13))
-        self.widgets.keycap(SCREEN, "1", (300, 492), TINY, 26)
-        self.widgets.keycap(SCREEN, "2", (330, 492), TINY, 26)
-        self.widgets.keycap(SCREEN, "3", (360, 492), TINY, 26)
-        text(SCREEN, "ou clique na resposta", TINY, MUTED, (382, 484))
-        self.widgets.keycap(SCREEN, "L", (790, 492), TINY, 26)
-        text(SCREEN, f"consultar estudo (bônus: {self.bonuses})", TINY, MUTED, (812, 484))
-        if self.answered:
-            feedback_color = GREEN if self.answer_correct else RED
-            panel(SCREEN, (292, 526, 696, 34), (8, 18, 32, 175), 12, feedback_color, 2, shadow=False, sheen=False)
-            feedback_font = fit_font(self.feedback, 650, 17, 13, True)
-            text(SCREEN, self.feedback, feedback_font, feedback_color, (640, 543), True, shadow=True)
-        if self.study_message:
-            text(SCREEN, self.study_message, SMALL, GOLD, (640, 590), True, shadow=True)
-
-    # ------------------------------------------------------------ cena de acao (resposta)
-    def _impact(self, special, hit_pos, hurt_pos):
-        if self._impact_fired:
-            return
-        self._impact_fired = True
-        if self.answer_correct:
-            FX.stars(hit_pos[0], hit_pos[1], 12)
-            FX.ring(hit_pos[0], hit_pos[1], GOLD, 110, 24)
-            FX.kick(9 if special else 4)
-            FX.flash_screen((255, 240, 190), .35)
-            FX.pop_text("+1 BÔNUS" if special else "+10", hit_pos[0], hit_pos[1] - 80, GOLD, HUGE, 70)
-        else:
-            FX.stars(hurt_pos[0], hurt_pos[1], 10, RED)
-            FX.ring(hurt_pos[0], hurt_pos[1], RED, 100, 24)
-            FX.kick(15)
-            FX.flash_screen((255, 70, 70), .4)
-            FX.pop_text("-1 VIDA", hurt_pos[0], hurt_pos[1] - 190, RED, TITLE, 70)
-
-    def draw_action(self):
-        self.draw_runner(characters=False, track=False)
-        dim(SCREEN, 125)
-        special = self.current_special()
-        now = pygame.time.get_ticks()
-        t = max(0.0, min(1.0, (now - self.action_start) / max(1, self.action_duration)))
-        good = self.answer_correct
-        ground = 540
-        scale = 1.55
-        px0, tx0 = 250, 770
-        pfoot, tfoot = px0 + 42 * scale, tx0 + 42 * scale
-        p_hand = (pfoot + 60, ground - 125)
-        t_hand = (tfoot - 55, ground - 125)
-        p_dx = t_dx = 0.0
-        p_ang = t_ang = 0.0
-        p_jump = t_jump = 0.0
-        p_flash = t_flash = 0.0
-        item_pos = None
-        item_angle = 0.0
-        item_start = None
-        # rotina de tempos
-        if special:
-            kind = special[2]
-            if good:
-                wind = ease_in_out(t / 0.2) if t < .2 else 1.0
-                p_ang = 7 * wind if t < .22 else 0
-                fly = (t - .2) / .3
-                if .2 <= t < .5:
-                    k = ease_in_out(fly)
-                    item_pos = (p_hand[0] + (t_hand[0] - p_hand[0]) * k, p_hand[1] - math.sin(math.pi * k) * 70)
-                    item_angle = -t * 900
-                    item_start = p_hand
-                    p_dx = 30 * k
-                if t >= .5:
-                    self._impact(special, (t_hand[0], t_hand[1]), (pfoot, ground))
-                    k = ease_out((t - .5) / .3)
-                    t_dx = 80 * k
-                    t_ang = -18 * k
-                    t_flash = max(0.0, 1 - (t - .5) * 5)
-                    p_dx = 30 * (1 - k)
-                    p_jump = abs(math.sin((t - .5) * 12)) * 22 * (1 - t)
-            else:
-                if .2 <= t < .5:
-                    k = ease_in_out((t - .2) / .3)
-                    item_pos = (t_hand[0] + (p_hand[0] - t_hand[0]) * k, t_hand[1] - math.sin(math.pi * k) * 60)
-                    item_angle = t * 900
-                    item_start = t_hand
-                    t_dx = -40 * k
-                if t >= .5:
-                    self._impact(special, (t_hand[0], t_hand[1]), (pfoot + 20, ground - 100))
-                    k = ease_out((t - .5) / .25)
-                    p_dx = -60 * k
-                    p_ang = 16 * k
-                    p_flash = max(0.0, 1 - (t - .5) * 4)
-                    t_dx = -40 * (1 - k)
-                    t_jump = abs(math.sin((t - .5) * 14)) * 16
-                    item_pos = (p_hand[0] - 40 * k, p_hand[1] + 50 * k)
-                    item_angle = 40
-                    item_start = None
-        else:
-            if good:
-                k = ease_out(t / .6)
-                p_dx = 70 * k
-                p_jump = math.sin(math.pi * min(1.0, t / .6)) * 60
-                if t > .35:
-                    self._impact(None, (pfoot + p_dx, ground - 110), (pfoot, ground))
-            else:
-                ox = 1100 - (1100 - (pfoot + 30)) * ease_in_out(t / .38)
-                if t < .42:
-                    draw_obstacle(SCREEN, self.hit_obstacle, ox, ground, self.tick, 1.25)
-                else:
-                    self._impact(None, (pfoot, ground), (pfoot + 10, ground - 100))
-                    k = ease_out((t - .42) / .25)
-                    p_dx = -55 * k
-                    p_ang = 14 * k
-                    p_flash = max(0.0, 1 - (t - .42) * 4)
-
-        # ---- personagens
-        self.characters.draw_person(SCREEN, px0, ground, "police", self.tick, p_jump, scale, self.selected_player,
-                    angle=p_ang, dx=p_dx, flash=p_flash, running=False)
-        self.characters.draw_person(SCREEN, tx0, ground, "thief", self.tick, t_jump, scale, angle=t_ang, dx=t_dx, flash=t_flash, running=False)
-        if not good and t > .5:
-            # estrelas tontas girando
-            for i in range(3):
-                a = self.tick * .15 + i * math.tau / 3
-                draw_star(SCREEN, pfoot + p_dx + math.cos(a) * 36, ground - 235 + math.sin(a) * 9, 8, GOLD, OUTLINE)
-        if item_pos and special:
-            draw_item(SCREEN, special[2], item_pos, t, item_angle, item_start)
-        elif special and not good and t >= .5:
-            draw_item(SCREEN, special[2], item_pos or (p_hand[0] - 40, p_hand[1] + 50), t, 40)
-        # ---- falas
-        if special:
-            shout = self.special_dialogue(special)
-            if good and .10 < t < .92:
-                self.widgets.speech_bubble(SCREEN, (pfoot, ground - 285), shout[0], (pfoot + 10, ground - 215), FONT, 300, pop=ease_out((t - .10) * 8))
-            if not good and t > .42:
-                self.widgets.speech_bubble(SCREEN, (pfoot, ground - 295), shout[1], (pfoot + 8, ground - 220),
-                              FONT, 390, pop=ease_out((t - .42) * 7))
-        # ---- banner
-        title = "ACERTOU!" if good else "RESPOSTA INCORRETA!"
-        colour = LIME if good else RED
-        slide = (1 - ease_out(t * 7)) * -50
-        if good:
-            ray = pygame.Surface((700, 700), pygame.SRCALPHA)
-            for i in range(14):
-                a0 = self.tick * .01 + i * math.tau / 14
-                pygame.draw.polygon(ray, (255, 226, 130, 34), [(350, 350), (350 + math.cos(a0) * 340, 350 + math.sin(a0) * 340),
-                                                              (350 + math.cos(a0 + .12) * 340, 350 + math.sin(a0 + .12) * 340)])
-            SCREEN.blit(ray, (290, -160))
-        title_text(SCREEN, title, TITLE if not good else HUGE, colour, (640, 190 + slide), thick=4)
-        # ---- legenda
-        panel(SCREEN, (170, 590, 940, 96), (12, 22, 40, 240), 20, GOLD if good else RED, 3)
-        if special:
-            self.widgets.pill(SCREEN, (200, 576, 340, 28), f"{special[1].upper()}  ·  RECOMPENSA: 1 BÔNUS", (122, 78, 160), TINY)
-        for i, line in enumerate(wrap_lines(self.action_label, FONT, 880)[:2]):
-            text(SCREEN, line, FONT, WHITE, (640, 614 + i * 28), True, shadow=True)
-        text(SCREEN, "A perseguição continua…", SMALL, MUTED, (640, 668), True)
-
-    # ------------------------------------------------------------ biblioteca
     def draw_lesson_view(self, rect, language, index, hint="learn"):
         return self.lesson_view.draw(
-            SCREEN,
+            self.display.screen,
             rect,
             language,
             index,
@@ -986,318 +383,6 @@ class OperationCapture:
             hint=hint,
         )
 
-
-    def draw_study(self):
-        draw_bg(SCREEN, self.difficulty, self.runner_scroll, self.tick)
-        dim(SCREEN, 150)
-        self.draw_hud()
-        remaining = max(0, (self.study_until - pygame.time.get_ticks()) / 1000)
-        panel(SCREEN, (60, 90, 1160, 606), (12, 22, 40, 246), 24, CYAN, 3)
-        draw_icon(SCREEN, "book", (104, 126), 44, CYAN)
-        text(SCREEN, "BIBLIOTECA DE ESTUDOS", MID_BOLD, WHITE, (140, 106), shadow=True)
-        urgent = remaining < 5
-        tcol = RED if urgent and int(remaining * 4) % 2 == 0 else GOLD
-        draw_icon(SCREEN, "clock", (962, 126), 26, tcol)
-        text(SCREEN, f"{remaining:04.1f}s", MID_BOLD, tcol, (984, 106), shadow=True)
-        pygame.draw.rect(SCREEN, (30, 44, 66), (90, 150, 1100, 8), border_radius=4)
-        pygame.draw.rect(SCREEN, RED if urgent else GOLD, (90, 150, int(1100 * remaining / 20), 8), border_radius=4)
-        self.study_tabs = []
-        for i, lang in enumerate(LANGUAGES):
-            rect = pygame.Rect(90 + i * 222, 168, 206, 46)
-            self.widgets.button(SCREEN, rect, lang, LANG_STYLE[lang][0], self.study_language == lang, SMALL, badge=lang)
-            self.study_tabs.append((rect, lang))
-        self.study_index = max(0, min(self.study_index, len(STUDY[self.study_language]) - 1))
-        self.study_modules = self.draw_lesson_view((90, 232, 1100, 442), self.study_language, self.study_index, "study")
-        if remaining <= 0:
-            self.state = self.study_return_state
-            self.study_message = "Tempo encerrado! Boa sorte na pergunta."
-
-    # ------------------------------------------------------------ resultado
-    def draw_result(self):
-        win = self.result_win
-        st = self.state_tick
-        if not self.result_sound_played:
-            SFX.play("win" if win else "lose")
-            self.result_sound_played = True
-        draw_bg(SCREEN, self.difficulty, self.tick * 0.6, self.tick)
-        dim(SCREEN, 150 if win else 185)
-        ground = 505
-        if win:
-            if self.tick % 3 == 0 and not self.reduced_motion:
-                FX.confetti(2)
-            draw_glow(SCREEN, (640, 330), 330, GOLD, .8)
-            slide = (1 - ease_out(st / 18)) * -60
-            title_text(SCREEN, "LADRÃO CAPTURADO!", HUGE, LIME, (640, 80 + slide), thick=4)
-            # Cena final: policial parado e sorrindo, religiosa jovem e ladrão na cela.
-            self.characters.draw_person(SCREEN, 200, ground, "police_victory", self.tick, 0, 1.45, running=False)
-            self.characters.draw_person(SCREEN, 480, ground, "nun", self.tick, 0, 1.45, running=False)
-            cell = pygame.Rect(760, 238, 252, 298)
-            panel(SCREEN, cell, (7, 13, 24, 220), 8, (118, 132, 152), 4, shadow=True, sheen=False)
-            pygame.draw.rect(SCREEN, (20, 29, 42), cell.inflate(-12, -12), border_radius=3)
-            self.characters.draw_person(SCREEN, 810, ground, "thief", self.tick, 0, 1.3, running=False, angle=-4)
-            bar_color = (172, 184, 200)
-            for bx in range(cell.left + 12, cell.right - 5, 34):
-                pygame.draw.line(SCREEN, (60, 70, 84), (bx + 3, cell.top + 7), (bx + 3, cell.bottom - 7), 8)
-                pygame.draw.line(SCREEN, bar_color, (bx, cell.top + 7), (bx, cell.bottom - 7), 5)
-            pygame.draw.line(SCREEN, bar_color, (cell.left + 7, cell.top + 75), (cell.right - 7, cell.top + 75), 7)
-            pygame.draw.line(SCREEN, bar_color, (cell.left + 7, cell.bottom - 58), (cell.right - 7, cell.bottom - 58), 7)
-            pygame.draw.rect(SCREEN, GOLD, (cell.centerx - 13, cell.centery - 9, 26, 24), border_radius=5)
-            pygame.draw.circle(SCREEN, INK, (cell.centerx, cell.centery), 4)
-            pop = ease_out((st - 20) / 14)
-            self.widgets.speech_bubble(SCREEN, (604, 188), "Você precisa de Deus pra sair dessa vida.", (558, 292), FONT, 430, pop=pop)
-            self.widgets.draw_name_tag(SCREEN, 200 + int(42 * 1.45), ground + 20, "POLICIAL", CYAN)
-            self.widgets.draw_name_tag(SCREEN, 480 + int(42 * 1.45), ground + 20, "RELIGIOSA", PURPLE)
-            self.widgets.draw_name_tag(SCREEN, cell.centerx, ground + 20, "LADRÃO PRESO", RED)
-        else:
-            title_text(SCREEN, "O LADRÃO ESCAPOU!", HUGE, RED, (640, 80), thick=4)
-            text(SCREEN, self.result_reason, FONT, MUTED, (640, 128), True, shadow=True)
-            escape_x = 700 + min(st, 200) * 0.6
-            self.characters.draw_person(SCREEN, escape_x, ground, "thief", self.tick, 0, 1.5)
-            self.characters.draw_person(SCREEN, 300, ground, "police", self.tick, 0, 1.5,
-                        self.selected_player, running=False, angle=10)
-            self.widgets.speech_bubble(SCREEN, (escape_x + 70, 250), "Até mais!", (escape_x + 70, 330),
-                          FONT, 300, pop=ease_out((st - 16) / 12))
-            for i in range(3):
-                a = self.tick * .12 + i * math.tau / 3
-                draw_star(SCREEN, 300 + 62 + math.cos(a) * 34, ground - 225 + math.sin(a) * 8, 8, MUTED, OUTLINE)
-        # painel de pontuação e desempenho
-        panel(SCREEN, (278, 542, 724, 88), (12, 22, 40, 232), 20, GOLD if win else MUTED, 2)
-        shown = int(self.score * min(1.0, st / 40))
-        text(SCREEN, "PONTUAÇÃO", TINY, MUTED, (304, 558))
-        text(SCREEN, f"{shown}/{MAX_SCORE}", MID_BOLD, GOLD, (304, 576), shadow=True)
-        text(SCREEN, f"ACERTOS  {self.correct_answers}/10", SMALL, WHITE, (466, 554))
-        text(SCREEN, f"PRECISÃO  {self.accuracy():.0f}%", SMALL, CYAN, (466, 582))
-        text(SCREEN, f"DESVIOS  {self.obstacles_avoided}", SMALL, WHITE, (650, 554))
-        text(SCREEN, f"COLISÕES  {self.collisions}", SMALL, MUTED, (650, 582))
-        stars = 0 if not win else (1 if self.score < 60 else 2 if self.score < MAX_SCORE else 3)
-        for i in range(3):
-            filled = i < stars and st > 40 + i * 12
-            draw_star(SCREEN, 864 + i * 42, 584, 17, GOLD if filled else (46, 62, 86), OUTLINE if filled else (86, 104, 130))
-        # botoes
-        self.result_buttons = []
-        specs = (("JOGAR DE NOVO", "R", "restart", LIME),
-                 ("PERSONAGEM", "C", "character", PURPLE),
-                 ("MENU", "ENTER", "home", CYAN))
-        for i, (label, key, action, color) in enumerate(specs):
-            r = pygame.Rect(164 + i * 324, 642, 304, 48)
-            hov = r.collidepoint(mouse_pos())
-            panel(SCREEN, r.move(0, -3 if hov else 0), (*mix((24, 40, 62), color, .35 if hov else .15), 240), 27, color, 3, shadow=True)
-            label_font = SMALL if label == "JOGAR DE NOVO" else BTN_FONT
-            text(SCREEN, label, label_font, WHITE, (r.centerx - 28, r.centery - 3 if hov else r.centery), True, shadow=True)
-            self.widgets.keycap(SCREEN, key, (r.right - 48, r.centery - (3 if hov else 0)), TINY, 30 if key != "ENTER" else 54)
-            self.result_buttons.append((r, action))
-
-    # ------------------------------------------------------------ menus
-    def menu_backdrop(self):
-        draw_bg(SCREEN, "Dificil", self.tick * 1.6, self.tick)
-        dim(SCREEN, 70)
-
-    def draw_chasers(self):
-        self.characters.draw_person(SCREEN, 24, GROUND_Y + 6, "police", self.tick, 0, 1.25)
-        self.characters.draw_person(SCREEN, 1060, GROUND_Y + 6, "thief", self.tick + 7, 0, 1.25)
-
-    def draw_home(self):
-        self.menu_backdrop()
-        self.draw_chasers()
-        panel(SCREEN, (190, 34, 900, 214), (10, 20, 38, 222), 30, CYAN, 3)
-        draw_glow(SCREEN, (640, 110), 200, CYAN, .5)
-        title_text(SCREEN, "QUICK LEARN", GIANT, WHITE, (640, 108), thick=4)
-        text(SCREEN, "Bem-vindo ao QUICK LEARN! Selecione a opção desejada.", BOLD, CYAN, (640, 190), True, shadow=True)
-        text(SCREEN, "Aprenda programação e teste o que sabe em uma perseguição policial.", SMALL, MUTED, (640, 224), True)
-        cards = []
-        specs = [
-            (pygame.Rect(250, 290, 370, 190), "TESTAR CONHECIMENTO", "Escolha linguagem e nível\ne responda no jogo", "quiz", CYAN, "test_language", "1"),
-            (pygame.Rect(660, 290, 370, 190), "APRENDER", "Estude por módulos\ncom exemplos e exercícios", "book", GREEN, "learn_language", "2"),
-        ]
-        for rect, title, subtitle, icon, color, state, key in specs:
-            hov = rect.collidepoint(mouse_pos())
-            r = rect.move(0, -6 if hov else 0)
-            if hov:
-                draw_glow(SCREEN, r.center, 240, color, .5)
-            panel(SCREEN, r, (*mix((18, 38, 58), color, .3 if hov else .12), 244), 26, color, 4 if hov else 3)
-            pygame.draw.circle(SCREEN, mix((10, 20, 36), color, .35), (r.x + 76, r.y + 94), 42)
-            pygame.draw.circle(SCREEN, color, (r.x + 76, r.y + 94), 42, 3)
-            draw_icon(SCREEN, icon, (r.x + 76, r.y + 94), 52, color)
-            text(SCREEN, title, BOLD, WHITE, (r.centerx, r.y + 30), True, shadow=True)
-            for i, line in enumerate(subtitle.split("\n")):
-                text(SCREEN, line, SMALL, MUTED, (r.x + 138, r.y + 72 + i * 24))
-            self.widgets.pill(SCREEN, (r.x + 28, r.bottom - 52, r.w - 56, 34), "      JOGAR" if state == "test_language" else "      ESTUDAR", darken(color, .3) if not hov else color, SMALL,
-                 WHITE if not hov else INK)
-            self.widgets.keycap(SCREEN, key, (r.centerx - 50, r.bottom - 35), TINY, 26)
-            cards.append((rect, state))
-        # linguagens disponiveis
-        for i, lang in enumerate(LANGUAGES):
-            x = 330 + i * 124
-            self.widgets.draw_lang_badge(SCREEN, lang, (x + 17, 522), 32)
-            text(SCREEN, lang, SMALL, WHITE, (x + 40, 512), shadow=True)
-        return cards
-
-    def draw_choice_screen(self, heading, subtitle, options, back_state):
-        self.menu_backdrop()
-        self.draw_chasers()
-        panel(SCREEN, (250, 30, 780, 150), (10, 20, 38, 225), 26, CYAN, 2)
-        heading_font = fit_font(heading, 710, 52, 26, True)
-        title_text(SCREEN, heading, heading_font, WHITE, (640, 84), thick=3)
-        text(SCREEN, subtitle, FONT, MUTED, (640, 142), True, shadow=True)
-        buttons = []
-        if options and options[0] in LANG_STYLE:
-            for i, option in enumerate(options):
-                rect = pygame.Rect(88 + i * 225, 240, 205, 250)
-                hov = rect.collidepoint(mouse_pos())
-                color = LANG_STYLE[option][0]
-                r = rect.move(0, -8 if hov else 0)
-                if hov:
-                    draw_glow(SCREEN, r.center, 190, lighten(color, .2), .55)
-                panel(SCREEN, r, (*mix((18, 36, 56), color, .35 if hov else .14), 244), 22, lighten(color, .3) if hov else color, 4 if hov else 3)
-                self.widgets.draw_lang_badge(SCREEN, option, (r.centerx, r.y + 80), 92, hov)
-                text(SCREEN, option.upper(), BOLD, WHITE, (r.centerx, r.y + 158), True, shadow=True)
-                text(SCREEN, LANG_STYLE[option][2], TINY, MUTED, (r.centerx, r.y + 190), True)
-                self.widgets.keycap(SCREEN, str(i + 1), (r.centerx, r.bottom - 24), TINY, 28)
-                buttons.append((rect, option))
-        else:
-            for i, option in enumerate(options):
-                info = DIFF_INFO[option]
-                rect = pygame.Rect(145 + i * 330, 215, 300, 330)
-                hov = rect.collidepoint(mouse_pos())
-                r = rect.move(0, -8 if hov else 0)
-                if hov:
-                    draw_glow(SCREEN, r.center, 230, info["color"], .5)
-                panel(SCREEN, r, (*mix((18, 36, 56), info["color"], .3 if hov else .1), 244), 24, info["color"], 4 if hov else 3)
-                SCREEN.blit(level_thumb(option), (r.x + 12, r.y + 12))
-                text(SCREEN, MAP_LABEL[option], TINY, WHITE, (r.x + 24, r.y + 20), shadow=True)
-                text(SCREEN, info["label"], MID_BOLD, WHITE, (r.centerx, r.y + 198), True, shadow=True)
-                for s in range(3):
-                    draw_star(SCREEN, r.centerx - 30 + s * 30, r.y + 238, 11, GOLD if s < info["stars"] else (46, 62, 86), OUTLINE if s < info["stars"] else (86, 104, 130))
-                for j, line in enumerate(info["desc"].split("\n")):
-                    text(SCREEN, line, SMALL, MUTED, (r.centerx, r.y + 268 + j * 22), True)
-                self.widgets.keycap(SCREEN, str(i + 1), (r.right - 34, r.y + 28), TINY, 28)
-                buttons.append((rect, option))
-        back = self.widgets.back_button(SCREEN)
-        return buttons, back
-
-    def draw_character_select(self):
-        """Tela de escolha do heroi que participa de toda a partida."""
-        self.menu_backdrop()
-        panel(SCREEN, (175, 24, 930, 116), (10, 20, 38, 232), 26, CYAN, 3)
-        heading_font = fit_font("ESCOLHA SEU PERSONAGEM", 850, 50, 28, True)
-        title_text(SCREEN, "ESCOLHA SEU PERSONAGEM", heading_font, WHITE, (640, 66), thick=3)
-        text(SCREEN, f"{self.selected_language}  ·  {DIFF_INFO[self.pending_difficulty]['label']}",
-             FONT, MUTED, (640, 112), True, shadow=True)
-
-        buttons = []
-        card_w, card_h = 270, 216
-        gap_x = 18
-        for i, (sprite_key, label, color) in enumerate(PLAYER_OPTIONS):
-            row = 0 if i < 4 else 1
-            col = i if row == 0 else i - 4
-            row_count = 4 if row == 0 else 3
-            row_width = row_count * card_w + (row_count - 1) * gap_x
-            start_x = (W - row_width) // 2
-            rect = pygame.Rect(start_x + col * (card_w + gap_x), 164 + row * 238, card_w, card_h)
-            hov = rect.collidepoint(mouse_pos())
-            r = rect.move(0, -6 if hov else 0)
-            if hov:
-                draw_glow(SCREEN, r.center, 180, color, .48)
-            panel(SCREEN, r, (*mix((16, 31, 50), color, .30 if hov else .13), 246),
-                  22, lighten(color, .25) if hov else color, 4 if hov else 3)
-            pygame.draw.circle(SCREEN, mix((16, 28, 44), color, .25), (r.centerx, r.y + 85), 72)
-            self.characters.draw_person(SCREEN, r.centerx - int(42 * .85), r.y + 153, "police",
-                        self.tick + i * 3, 0, .85, sprite_key, running=hov)
-            text(SCREEN, label, BOLD, WHITE, (r.centerx, r.y + 166), True, shadow=True)
-            self.widgets.pill(SCREEN, (r.x + 44, r.bottom - 34, r.w - 88, 25), "SELECIONAR", darken(color, .35), TINY)
-            self.widgets.keycap(SCREEN, str(i + 1), (r.right - 26, r.y + 25), TINY, 26)
-            buttons.append((rect, sprite_key))
-
-        back = self.widgets.back_button(SCREEN)
-        return buttons, back
-
-    def draw_briefing(self):
-        """Resumo da missão e dos controles antes de iniciar a partida."""
-        self.menu_backdrop()
-        dim(SCREEN, 60)
-        panel(SCREEN, (150, 24, 980, 660), (8, 17, 33, 238), 30, CYAN, 3)
-        title_text(SCREEN, "OPERAÇÃO CAPTURA", TITLE, WHITE, (640, 68), thick=3)
-        text(SCREEN, "MISSÃO PREPARADA", SMALL, CYAN, (640, 108), True, shadow=True)
-
-        self.characters.draw_person(SCREEN, 165, 550, "police", self.tick, 0, 1.45,
-                    self.selected_player, running=not self.reduced_motion)
-        self.widgets.draw_name_tag(SCREEN, 165 + int(42 * 1.45), 566, self.player_label(), CYAN)
-        self.characters.draw_person(SCREEN, 1000, 550, "thief", self.tick + 8, 0, 1.35,
-                    running=not self.reduced_motion)
-        self.widgets.draw_name_tag(SCREEN, 1000 + int(42 * 1.35), 566, "ALVO", RED)
-
-        info = pygame.Rect(360, 132, 560, 408)
-        panel(SCREEN, info, (18, 34, 55, 238), 22, (74, 103, 138), 2)
-        self.widgets.draw_lang_badge(SCREEN, self.selected_language, (404, 176), 48)
-        text(SCREEN, self.selected_language.upper(), MID_BOLD, WHITE, (444, 151), shadow=True)
-        self.widgets.pill(SCREEN, (744, 153, 142, 28), DIFF_INFO[self.difficulty]["label"],
-             DIFF_INFO[self.difficulty]["color"], SMALL, INK)
-
-        text(SCREEN, "OBJETIVO", SMALL, GOLD, (392, 216), shadow=True)
-        text(SCREEN, "Responda 10 perguntas e alcance 50 de 70 pontos.", SMALL, WHITE, (392, 244))
-        text(SCREEN, "Perguntas 3, 6 e 9 concedem bônus de consulta.", SMALL, MUTED, (392, 270))
-
-        text(SCREEN, "CONTROLES", SMALL, GOLD, (392, 310), shadow=True)
-        controls = [
-            ("ESPAÇO / ↑", "pular obstáculos"),
-            ("1 / 2 / 3", "responder às alternativas"),
-            ("L", "abrir biblioteca com 1 bônus"),
-            ("P", "pausar ou continuar"),
-            ("M", "ligar ou desligar o som"),
-            ("F2", "reduzir animações"),
-            ("F11", "alternar tela cheia"),
-        ]
-        for i, (key, label) in enumerate(controls):
-            y = 342 + i * 26
-            self.widgets.keycap(SCREEN, key, (448, y + 10), TINY, 104)
-            text(SCREEN, label, TINY, WHITE, (514, y + 2))
-
-        self.briefing_button = pygame.Rect(430, 592, 420, 58)
-        hov = self.briefing_button.collidepoint(mouse_pos())
-        panel(SCREEN, self.briefing_button.move(0, -3 if hov else 0),
-              (25, 92, 116, 245), 29, CYAN, 3)
-        text(SCREEN, "INICIAR MISSÃO", BTN_FONT, WHITE,
-             (self.briefing_button.centerx - 24, self.briefing_button.centery - (3 if hov else 0)),
-             True, shadow=True)
-        self.widgets.keycap(SCREEN, "ENTER", (self.briefing_button.right - 62,
-                                  self.briefing_button.centery - (3 if hov else 0)), TINY, 54)
-
-    def draw_pause(self):
-        if self.pause_snapshot is not None:
-            SCREEN.blit(self.pause_snapshot, (0, 0))
-        else:
-            self.draw_runner()
-        dim(SCREEN, 185)
-        panel(SCREEN, (360, 180, 560, 360), (9, 18, 34, 246), 28, CYAN, 3)
-        title_text(SCREEN, "JOGO PAUSADO", TITLE, WHITE, (640, 236), thick=3)
-        text(SCREEN, "Seu progresso está preservado.", FONT, MUTED, (640, 288), True)
-        text(SCREEN, f"Som: {'LIGADO' if SFX.enabled else 'DESLIGADO'}", SMALL,
-             GREEN if SFX.enabled else RED, (640, 330), True)
-        text(SCREEN, f"Movimento reduzido: {'SIM' if self.reduced_motion else 'NÃO'}", SMALL,
-             CYAN, (640, 360), True)
-        text(SCREEN, "P / ENTER / ESC para continuar", SMALL, WHITE, (640, 408), True)
-        text(SCREEN, "M alterna o som  ·  F2 reduz efeitos  ·  F11 tela cheia",
-             TINY, MUTED, (640, 438), True)
-        self.pause_button = pygame.Rect(470, 468, 340, 52)
-        panel(SCREEN, self.pause_button, (24, 88, 111, 245), 26, CYAN, 3)
-        text(SCREEN, "CONTINUAR", BTN_FONT, WHITE, self.pause_button.center, True, shadow=True)
-
-    def draw_learning(self):
-        self.menu_backdrop()
-        back = self.widgets.back_button(SCREEN)
-        self.back_rect = back
-        self.widgets.draw_lang_badge(SCREEN, self.study_language, (258, 45), 46)
-        head = title_text(SCREEN, "APRENDER", MID_BOLD, WHITE, (390, 44), thick=2)
-        text(SCREEN, f"›  {self.study_language}", MID_BOLD, CYAN, (head.right + 14, 26), shadow=True)
-        panel(SCREEN, (28, 92, 1224, 610), (12, 22, 40, 240), 24, CYAN, 3)
-        self.study_index = max(0, min(self.study_index, len(STUDY[self.study_language]) - 1))
-        return self.draw_lesson_view((54, 112, 1172, 570), self.study_language, self.study_index, "learn")
-
-    def draw_menu(self):
-        buttons, _ = self.draw_choice_screen("OPERAÇÃO CAPTURA", "Escolha o mapa", ["Facil", "Medio", "Dificil"], "home")
-        return buttons
-
-    # ------------------------------------------------------------ navegacao
     def go_back(self):
         """Mesmo comportamento da tecla ESC. Retorna False quando deve sair do programa."""
         if self.state == "paused":
@@ -1325,41 +410,45 @@ class OperationCapture:
         buttons = []
         back = pygame.Rect(0, 0, 0, 0)
         module_buttons = []
-        fx_states = ("runner", "question", "action", "result")
         while running:
-            dt = CLOCK.tick(FPS) / 1000
+            dt = self.clock.tick(FPS) / 1000
             buttons = []
             try:
                 if self.state == "home":
-                    buttons = self.draw_home()
+                    buttons = menu_view.draw_home(self)
                 elif self.state == "test_language":
-                    buttons, back = self.draw_choice_screen("TESTAR CONHECIMENTO", "Primeiro, escolha a linguagem", LANGUAGES, "home")
+                    buttons, back = menu_view.draw_choice_screen(self, "TESTAR CONHECIMENTO", "Primeiro, escolha a linguagem", LANGUAGES)
                 elif self.state == "test_level":
-                    buttons, back = self.draw_choice_screen("ESCOLHA O NÍVEL", f"Linguagem selecionada: {self.selected_language}", ["Facil", "Medio", "Dificil"], "test_language")
+                    buttons, back = menu_view.draw_choice_screen(self, "ESCOLHA O NÍVEL", f"Linguagem selecionada: {self.selected_language}", DIFFICULTIES)
                 elif self.state == "player_select":
-                    buttons, back = self.draw_character_select()
+                    buttons, back = menu_view.draw_character_select(self)
                 elif self.state == "briefing":
-                    self.draw_briefing()
+                    menu_view.draw_briefing(self)
                 elif self.state == "learn_language":
-                    buttons, back = self.draw_choice_screen("QUAL LINGUAGEM VOCÊ DESEJA APRENDER?", "Escolha uma linguagem para estudar", LANGUAGES, "home")
+                    buttons, back = menu_view.draw_choice_screen(self, "QUAL LINGUAGEM VOCÊ DESEJA APRENDER?", "Escolha uma linguagem para estudar", LANGUAGES)
                 elif self.state == "learn_modules":
-                    module_buttons = self.draw_learning()
+                    module_buttons = menu_view.draw_learning(self)
                 elif self.state == "menu":
-                    buttons = self.draw_menu()
+                    buttons = menu_view.draw_menu(self)
                 elif self.state == "runner":
-                    self.draw_runner()
+                    match_view.draw_runner(self)
                 elif self.state == "question":
-                    self.draw_question()
+                    match_view.draw_question(self)
                 elif self.state == "action":
-                    self.draw_action()
+                    match_view.draw_action(self)
                 elif self.state == "study":
-                    self.draw_study()
+                    if match_view.draw_study(self) <= 0:
+                        self.state = self.study_return_state
+                        self.study_message = "Tempo encerrado! Boa sorte na pergunta."
                 elif self.state == "result":
-                    self.draw_result()
+                    if not self.result_sound_played:
+                        self.sound.play("win" if self.result_win else "lose")
+                        self.result_sound_played = True
+                    match_view.draw_result(self)
                 elif self.state == "paused":
-                    self.draw_pause()
-                if self.state in fx_states and not self.reduced_motion:
-                    FX.draw(SCREEN)
+                    menu_view.draw_pause(self)
+                if self.state in EFFECT_STATES and not self.reduced_motion:
+                    self.effects.draw(self.display.screen)
             except pygame.error as exc:  # nao derruba o jogo por falha de desenho isolada
                 print("Aviso visual:", exc)
 
@@ -1369,140 +458,10 @@ class OperationCapture:
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
-                        if not self.go_back():
-                            running = False
-                    elif event.key == pygame.K_F11:
-                        self.toggle_fullscreen()
-                    elif event.key == pygame.K_m:
-                        SFX.toggle()
-                    elif event.key == pygame.K_F2:
-                        self.reduced_motion = not self.reduced_motion
-                        if self.reduced_motion:
-                            FX.particles.clear()
-                            FX.floaters.clear()
-                            FX.rings.clear()
-                            FX.flash = 0
-                    elif event.key == pygame.K_p:
-                        self.toggle_pause()
-                    elif self.state == "paused" and event.key in (pygame.K_RETURN, pygame.K_SPACE):
-                        self.toggle_pause()
-                    elif self.state == "briefing" and event.key == pygame.K_RETURN:
-                        self.state = "question"
-                        SFX.play("start")
-                    elif event.key in (pygame.K_SPACE, pygame.K_UP):
-                        self.jump()
-                    elif event.key == pygame.K_l:
-                        self.open_study()
-                    elif self.state == "home" and event.key in (pygame.K_1, pygame.K_2):
-                        self.state = "test_language" if event.key == pygame.K_1 else "learn_language"
-                    elif self.state in ("test_language", "learn_language") and pygame.K_1 <= event.key <= pygame.K_5:
-                        value = LANGUAGES[event.key - pygame.K_1]
-                        if self.state == "test_language":
-                            self.selected_language = value
-                            self.state = "test_level"
-                        else:
-                            self.study_language = value
-                            self.study_index = 0
-                            self.state = "learn_modules"
-                    elif self.state == "test_level" and event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                        self.pending_difficulty = ["Facil", "Medio", "Dificil"][event.key - pygame.K_1]
-                        self.state = "player_select"
-                    elif self.state == "player_select" and pygame.K_1 <= event.key <= pygame.K_7:
-                        self.selected_player = PLAYER_OPTIONS[event.key - pygame.K_1][0]
-                        self.start(self.pending_difficulty, self.selected_language)
-                    elif self.state == "question" and event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                        self.answer(event.key - pygame.K_1)
-                    elif self.state == "learn_modules" and event.key == pygame.K_w:
-                        webbrowser.open(STUDY[self.study_language][self.study_index][4])
-                    elif self.state == "learn_modules" and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
-                        self.study_index = max(0, min(len(STUDY[self.study_language]) - 1, self.study_index + (1 if event.key == pygame.K_RIGHT else -1)))
-                    elif self.state == "study":
-                        if event.key == pygame.K_RIGHT:
-                            self.study_index += 1
-                        elif event.key == pygame.K_LEFT:
-                            self.study_index -= 1
-                        elif event.key == pygame.K_w:
-                            lesson = STUDY[self.study_language][self.study_index]
-                            webbrowser.open(lesson[4])
-                        elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5):
-                            self.study_language = LANGUAGES[event.key - pygame.K_1]
-                            self.study_index = 0
-                    elif self.state == "result" and event.key == pygame.K_RETURN:
-                        self.state = "home"
-                    elif self.state == "result" and event.key == pygame.K_r:
-                        self.start(self.difficulty, self.selected_language)
-                    elif self.state == "result" and event.key == pygame.K_c:
-                        self.pending_difficulty = self.difficulty
-                        self.state = "player_select"
+                    if not handle_key(self, event.key):
+                        running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    if self.state == "home":
-                        for rect, target in buttons:
-                            if rect.collidepoint(event.pos):
-                                self.state = target
-                    elif self.state in ("test_language", "test_level", "learn_language"):
-                        if back.collidepoint(event.pos):
-                            self.go_back()
-                        else:
-                            for rect, value in buttons:
-                                if rect.collidepoint(event.pos):
-                                    if self.state == "test_language":
-                                        self.selected_language = value
-                                        self.state = "test_level"
-                                    elif self.state == "test_level":
-                                        self.pending_difficulty = value
-                                        self.state = "player_select"
-                                    elif self.state == "learn_language":
-                                        self.study_language = value
-                                        self.study_index = 0
-                                        self.state = "learn_modules"
-                                    break
-                    elif self.state == "player_select":
-                        if back.collidepoint(event.pos):
-                            self.go_back()
-                        else:
-                            for rect, sprite_key in buttons:
-                                if rect.collidepoint(event.pos):
-                                    self.selected_player = sprite_key
-                                    self.start(self.pending_difficulty, self.selected_language)
-                                    break
-                    elif self.state == "briefing" and self.briefing_button.collidepoint(event.pos):
-                        self.state = "question"
-                        SFX.play("start")
-                    elif self.state == "paused" and self.pause_button.collidepoint(event.pos):
-                        self.toggle_pause()
-                    elif self.state == "learn_modules":
-                        if self.back_rect.collidepoint(event.pos):
-                            self.go_back()
-                        for rect, index in module_buttons:
-                            if rect.collidepoint(event.pos):
-                                self.study_index = index
-                    elif self.state == "menu":
-                        for rect, name in buttons:
-                            if rect.collidepoint(event.pos):
-                                self.start(name, self.selected_language)
-                    elif self.state == "question":
-                        for i in range(3):
-                            if self.option_rect(i).collidepoint(event.pos):
-                                self.answer(i)
-                    elif self.state == "study":
-                        for rect, lang in self.study_tabs:
-                            if rect.collidepoint(event.pos):
-                                self.study_language = lang
-                                self.study_index = 0
-                        for rect, index in self.study_modules:
-                            if rect.collidepoint(event.pos):
-                                self.study_index = index
-                    elif self.state == "result":
-                        for rect, action in self.result_buttons:
-                            if rect.collidepoint(event.pos):
-                                if action == "restart":
-                                    self.start(self.difficulty, self.selected_language)
-                                elif action == "character":
-                                    self.pending_difficulty = self.difficulty
-                                    self.state = "player_select"
-                                else:
-                                    self.state = "home"
+                    handle_click(self, event.pos, buttons, back, module_buttons)
 
             # transicao suave entre telas
             if self.state != self.last_state:
@@ -1515,21 +474,12 @@ class OperationCapture:
         sys.exit()
 
     def present(self):
-        ox, oy = FX.offset() if self.state in ("runner", "question", "action", "result") and not self.reduced_motion else (0, 0)
-        if ox or oy:
-            DISPLAY.fill((8, 12, 22))
-        DISPLAY.blit(SCREEN, (ox, oy))
-        if FX.flash > 0 and not self.reduced_motion:
-            overlay = pygame.Surface((W, H))
-            overlay.fill(FX.flash_color)
-            overlay.set_alpha(int(255 * FX.flash * 0.55))
-            DISPLAY.blit(overlay, (0, 0))
-        if self.fade > 0:
-            overlay = pygame.Surface((W, H))
-            overlay.set_alpha(int(255 * self.fade))
-            DISPLAY.blit(overlay, (0, 0))
-            self.fade = max(0.0, self.fade - 0.09)
-        pygame.display.flip()
+        self.fade = self.display.present(
+            self.effects,
+            shake=self.state in EFFECT_STATES and not self.reduced_motion,
+            flash=not self.reduced_motion,
+            fade=self.fade,
+        )
 
 
 if __name__ == "__main__":

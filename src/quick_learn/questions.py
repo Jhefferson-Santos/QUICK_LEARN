@@ -76,3 +76,16 @@ def randomized_question(question):
     shuffled_correct = order.index(correct)
 
     return stack, prompt, shuffled_options, shuffled_correct
+
+
+def build_match_questions(language, previous_order):
+    pool = [question for question in QUESTIONS if question[0] == language]
+    selected = random.sample(pool, 10) if len(pool) >= 10 else list(pool)
+    order = [question[1] for question in selected]
+
+    if order == previous_order and len(selected) > 1:
+        selected = selected[1:] + selected[:1]
+        order = [question[1] for question in selected]
+
+    questions = [randomized_question(question) for question in selected]
+    return questions, order

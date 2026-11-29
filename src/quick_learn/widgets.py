@@ -8,6 +8,19 @@ from .visual_config import CYAN, GOLD, INK, MUTED, WHITE
 FONT_NAMES = "segoeui,segoeuivariable,seguiemj,opensans,arial,helvetica"
 
 
+class GameFonts:
+    def __init__(self):
+        self.body = make_font(22)
+        self.small = make_font(17)
+        self.tiny = make_font(14)
+        self.bold = make_font(25, True)
+        self.heading = make_font(32, True)
+        self.button = make_font(22, True)
+        self.title = make_font(52, True)
+        self.huge = make_font(66, True)
+        self.giant = make_font(92, True)
+        self.code = pygame.font.SysFont("consolas,cascadiamono,dejavusansmono,couriernew", 18)
+
 
 class Widgets:
     def __init__(self, *, small, tiny, bold, lang_style):

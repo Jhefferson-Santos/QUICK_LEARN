@@ -540,3 +540,11 @@ def level_thumb(diff, size=(276, 150)):
         out.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         return out
     return cached(("thumb", diff, size), build)
+
+
+# Paleta de mapas da versão anterior dos cenários.
+MAPS = {
+    "Facil": {"sky": (139, 205, 239), "far": (111, 164, 157), "ground": (75, 151, 93), "road": (62, 67, 78), "name": "BAIRRO"},
+    "Medio": {"sky": (105, 143, 180), "far": (73, 99, 126), "ground": (68, 111, 83), "road": (49, 55, 68), "name": "CENTRO URBANO"},
+    "Dificil": {"sky": (17, 25, 55), "far": (34, 44, 78), "ground": (39, 80, 67), "road": (30, 34, 48), "name": "CIDADE NOTURNA"},
+}
