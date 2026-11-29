@@ -46,7 +46,7 @@ from .visual_config import (
 )
 from .characters import CharacterRenderer, draw_item
 from .effects import Effects
-from .code_view import draw_code_window
+from .lesson_view import LessonView
 from .widgets import (
     FONT_NAMES,
     Widgets,
@@ -368,6 +368,12 @@ class OperationCapture:
             tiny=TINY,
             bold=BOLD,
             lang_style=LANG_STYLE
+        )
+        self.lesson_view = LessonView(
+            widgets=self.widgets,
+            body_font=FONT,
+            heading_font=MID_BOLD,
+            code_font=CODE_FONT
         )
 
     # ------------------------------------------------------------ logica
@@ -970,57 +976,16 @@ class OperationCapture:
 
     # ------------------------------------------------------------ biblioteca
     def draw_lesson_view(self, rect, language, index, hint="learn"):
-        """Visao de licoes compartilhada pela tela APRENDER e pela biblioteca da partida."""
-        rect = pygame.Rect(rect)
-        lessons = STUDY[language]
-        index = max(0, min(index, len(lessons) - 1))
-        topic, description, sample, note, url = lessons[index]
-        accent = LANG_STYLE[language][0]
-        
-        # lista de modulos
-        n = len(lessons)
-        step = min(62, (rect.h - 4) // max(1, n))
-        module_rects = []
-        for i, lesson in enumerate(lessons):
-            r = pygame.Rect(rect.x, rect.y + i * step, 250, step - 6)
-            module_font = TINY if n > 8 or len(lesson[0]) > 20 else SMALL
-            self.widgets.button(SCREEN, r, lesson[0], lighten(accent, .25), self_selected(index, i), module_font, number=i + 1)
-            module_rects.append((r, i))
-        
-        # conteudo
-        cx = rect.x + 270
-        cw = rect.w - 270
-        content = pygame.Rect(cx, rect.y, cw, rect.h)
-        panel(SCREEN, content, (24, 38, 58, 238), 18, (72, 101, 132), 1)
-        pygame.draw.rect(SCREEN, accent, (cx, rect.y + 16, 6, 40), border_radius=3)
-        text(SCREEN, f"{language}  ›  {topic}", MID_BOLD, WHITE, (cx + 24, rect.y + 14), shadow=True)
-        y = rect.y + 66
-        for line in wrap_lines(description, FONT, cw - 56)[:3]:
-            text(SCREEN, line, FONT, (214, 226, 240), (cx + 24, y))
-            y += 30
-        lines = sample.splitlines()[:8]
-        lh = CODE_FONT.get_linesize() + 1
-        code_h = 44 + len(lines) * lh
-        code_rect = pygame.Rect(cx + 24, y + 8, cw - 48, code_h)
-        draw_code_window(SCREEN, code_rect, sample, language, f"exemplo.{LANG_STYLE[language][3]}", code_font=CODE_FONT, label_font=TINY)
-        y = code_rect.bottom + 16
-        draw_icon(SCREEN, "bulb", (cx + 38, y + 14), 26, GOLD)
-        for line in wrap_lines(note, SMALL, cw - 100)[:3]:
-            text(SCREEN, line, SMALL, (255, 224, 150), (cx + 62, y))
-            y += 24
-        
-        # rodape
-        fy = rect.bottom - 40
-        text(SCREEN, f"MÓDULO {index + 1} DE {n}", TINY, MUTED, (cx + 24, fy + 4))
-        for i in range(n):
-            pygame.draw.circle(SCREEN, CYAN if i == index else (60, 80, 106), (cx + 24 + 150 + i * 16, fy + 12), 5)
-        if hint == "study":
-            self.widgets.keycap(SCREEN, "←", (cx + cw - 470, fy + 12), SMALL, 30)
-            self.widgets.keycap(SCREEN, "→", (cx + cw - 434, fy + 12), SMALL, 30)
-            text(SCREEN, "lição", TINY, MUTED, (cx + cw - 412, fy + 4))
-        self.widgets.keycap(SCREEN, "W", (cx + cw - 230, fy + 12), TINY, 30)
-        text(SCREEN, "abrir referência online", TINY, MUTED, (cx + cw - 208, fy + 4))
-        return module_rects
+        return self.lesson_view.draw(
+            SCREEN,
+            rect,
+            language,
+            index,
+            lessons=STUDY[language],
+            style=LANG_STYLE[language],
+            hint=hint,
+        )
+
 
     def draw_study(self):
         draw_bg(SCREEN, self.difficulty, self.runner_scroll, self.tick)
@@ -1565,10 +1530,6 @@ class OperationCapture:
             DISPLAY.blit(overlay, (0, 0))
             self.fade = max(0.0, self.fade - 0.09)
         pygame.display.flip()
-
-
-def self_selected(index, i):
-    return index == i
 
 
 if __name__ == "__main__":
