@@ -1,4 +1,5 @@
 import pygame
+import math
 
 _CACHE = {}
 
@@ -58,6 +59,17 @@ def glow_surface(radius, color, strength=1.0):
 def draw_glow(surface, pos, radius, color, strength=1.0):
     surf = glow_surface(int(radius), color, strength)
     surface.blit(surf, (int(pos[0] - radius), int(pos[1] - radius)))
+
+
+def draw_star(surface, cx, cy, r, color, outline=None):
+    pts = []
+    for i in range(10):
+        ang = -math.pi / 2 + i * math.pi / 5
+        rad = r if i % 2 == 0 else r * 0.45
+        pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+    pygame.draw.polygon(surface, color, pts)
+    if outline:
+        pygame.draw.polygon(surface, outline, pts, 2)
 
 
 def text(surface, value, font, color, pos, center=False, shadow=False, midright=False):
