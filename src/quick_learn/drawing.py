@@ -150,3 +150,13 @@ def wrap_lines(value, font, max_width):
     if current:
         lines.append(current)
     return lines
+
+# ---------------------------------------------------------------- Obstaculos
+def soft_shadow(surface, cx, y, w, h=14, alpha=95):
+    def build():
+        surf = pygame.Surface((w, h), pygame.SRCALPHA)
+        for i in range(5):
+            r = 1 - i * .14
+            pygame.draw.ellipse(surf, (0, 0, 0, int(alpha / 5 + i * 3)), ((w - w * r) / 2, (h - h * r) / 2, w * r, h * r))
+        return surf
+    surface.blit(cached(("shadow", w, h, alpha), build), (cx - w // 2, y - h // 2))
