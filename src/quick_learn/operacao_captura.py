@@ -33,7 +33,6 @@ from .drawing import (
     draw_glow,
     ease_in_out,
     ease_out,
-    soft_shadow,
     lighten,
     mix,
     panel,
@@ -45,7 +44,7 @@ from .scene import GROUND_Y, draw_bg, draw_obstacle, level_thumb
 from .visual_config import (
     CYAN, GOLD, GREEN, H, INK, LIME, MUTED, OUTLINE, PINK, PURPLE, RED, W, WHITE,
 )
-
+from .characters import CharacterRenderer, draw_item
 
 pygame.init()
 
@@ -641,235 +640,12 @@ def draw_code_window(surface, rect, code, lang, filename, max_lines=8):
 
 
 # ---------------------------------------------------------------- Personagens
-_SCALED_SPRITES = {}
-
-
-def get_sprite_image(key, target_h):
-    sprite = SPRITES.get(key)
-    if sprite is None:
-        return None
-    k = (key, target_h)
-    img = _SCALED_SPRITES.get(k)
-    if img is None:
-        ratio = sprite.get_width() / max(1, sprite.get_height())
-        img = pygame.transform.smoothscale(sprite, (max(1, int(target_h * ratio)), max(1, target_h)))
-        _SCALED_SPRITES[k] = img
-    return img
-
-
-def _draw_person_vector(surface, x, ground_y, kind, frame, jump, scale, special):
-    """Fallback vetorial caso os PNGs nao sejam encontrados."""
-    s = scale
-    y = ground_y - jump
-    bob = math.sin(frame * 0.32) * 3 if jump == 0 else 0
-    y += bob
-    s = scale
-    if kind == "police":
-        skin = (224, 174, 137)
-        shirt = (38, 91, 168)
-        pants = (28, 43, 75)
-        if special == "JIU-JITSU":
-            shirt, pants = (238, 239, 242), (224, 226, 230)
-        elif special == "MAROMBEIRO":
-            shirt, pants = (48, 135, 91), (35, 49, 65)
-        elif special == "ANALISTA":
-            shirt, pants = (44, 80, 112), (35, 45, 60)
-        # sombra
-        pygame.draw.ellipse(surface, (18, 22, 30), (x-2*s, ground_y-5*s, 64*s, 12*s))
-        # pernas alternadas
-        swing = math.sin(frame * 0.42) * 13 if jump == 0 else 3
-        pygame.draw.line(surface, pants, (x+24*s, y+58*s), (x+19*s+swing, y+83*s), int(9*s))
-        pygame.draw.line(surface, pants, (x+40*s, y+58*s), (x+43*s-swing, y+83*s), int(9*s))
-        pygame.draw.line(surface, (28, 29, 36), (x+19*s+swing, y+83*s), (x+31*s+swing, y+84*s), int(7*s))
-        pygame.draw.line(surface, (28, 29, 36), (x+43*s-swing, y+83*s), (x+53*s-swing, y+84*s), int(7*s))
-        # tronco e bracos
-        pygame.draw.rect(surface, shirt, (x+15*s, y+28*s, 38*s, 38*s), border_radius=int(9*s))
-        arm_swing = math.sin(frame * 0.42) * 10 if jump == 0 else -8
-        pygame.draw.line(surface, shirt, (x+17*s, y+36*s), (x+7*s+arm_swing, y+54*s), int(9*s))
-        pygame.draw.line(surface, shirt, (x+50*s, y+36*s), (x+59*s-arm_swing, y+51*s), int(9*s))
-        pygame.draw.circle(surface, skin, (int(x+7*s+arm_swing), int(y+55*s)), int(6*s))
-        pygame.draw.circle(surface, skin, (int(x+59*s-arm_swing), int(y+52*s)), int(6*s))
-        # cabeca
-        pygame.draw.circle(surface, skin, (int(x+34*s), int(y+17*s)), int(14*s))
-        pygame.draw.arc(surface, (70, 43, 29), (x+21*s, y+3*s, 26*s, 20*s), math.pi, 2*math.pi, max(2, int(5*s)))
-        if special == "JIU-JITSU":
-            pygame.draw.line(surface, (25, 25, 28), (x+34*s, y+29*s), (x+34*s, y+63*s), int(4*s))
-            pygame.draw.polygon(surface, (28, 28, 32), [(x+28*s,y+31*s),(x+34*s,y+43*s),(x+40*s,y+31*s)])
-            pygame.draw.rect(surface, (190, 40, 45), (x+25*s, y+59*s, 20*s, 4*s))
-        elif special == "MAROMBEIRO":
-            pygame.draw.line(surface, (225, 225, 230), (x+9*s, y+45*s), (x+65*s, y+45*s), int(5*s))
-            pygame.draw.rect(surface, (80, 85, 95), (x+3*s, y+37*s, 9*s, 17*s))
-            pygame.draw.rect(surface, (80, 85, 95), (x+62*s, y+37*s, 9*s, 17*s))
-        elif special == "ANALISTA":
-            pygame.draw.rect(surface, (30, 35, 45), (x+46*s, y+45*s, 27*s, 20*s), border_radius=3)
-            pygame.draw.rect(surface, (95, 190, 220), (x+49*s, y+48*s, 21*s, 13*s))
-        else:
-            pygame.draw.rect(surface, (22, 39, 78), (x+19*s, y+2*s, 30*s, 7*s), border_radius=3)
-            pygame.draw.rect(surface, (22, 39, 78), (x+25*s, y-3*s, 19*s, 8*s), border_radius=3)
-            pygame.draw.circle(surface, GOLD, (int(x+34*s), int(y+46*s)), int(4*s))
-    else:
-        skin = (195, 145, 112)
-        pygame.draw.ellipse(surface, (18, 22, 30), (x-2*s, ground_y-5*s, 64*s, 12*s))
-        swing = math.sin(frame * .42) * 13
-        pygame.draw.line(surface, (35, 35, 42), (x+24*s, y+58*s), (x+18*s+swing, y+83*s), int(9*s))
-        pygame.draw.line(surface, (35, 35, 42), (x+40*s, y+58*s), (x+45*s-swing, y+83*s), int(9*s))
-        pygame.draw.rect(surface, (48, 48, 55), (x+15*s, y+28*s, 38*s, 38*s), border_radius=int(8*s))
-        pygame.draw.circle(surface, skin, (int(x+34*s), int(y+17*s)), int(14*s))
-        pygame.draw.rect(surface, (28, 28, 32), (x+18*s, y+3*s, 32*s, 8*s), border_radius=3)
-        pygame.draw.rect(surface, (28, 28, 32), (x+23*s, y-3*s, 22*s, 8*s), border_radius=3)
-        pygame.draw.line(surface, (25, 25, 28), (x+26*s, y+21*s), (x+42*s, y+21*s), max(2, int(3*s)))
-
-
-def draw_person(surface, x, ground_y, kind="police", frame=0, jump=0, scale=1.0, special=False,
-                angle=0.0, dx=0, dy=0, flash=0.0, squash=1.0, vy=0.0, running=True, alpha=255, anchor_shadow=True):
-    """Desenha personagens ilustrados com animacao procedural de corrida.
-
-    A corrida combina: salto vertical a cada passada, inclinacao do tronco,
-    compressao/alongamento (squash & stretch) e sombra que reage a altura.
-    """
-    sprite_key = "police" if kind == "police" else "thief"
-    if kind == "police_victory":
-        sprite_key = "police_victory"
-    elif kind == "nun":
-        sprite_key = "nun"
-    elif kind == "police" and special in SPRITES:
-        sprite_key = special
-    if SPRITES.get(sprite_key) is None:
-        _draw_person_vector(surface, x + dx, ground_y + dy, kind, frame, jump, scale, special)
-        return
-
-    target_h = max(1, int(142 * scale))
-    base = get_sprite_image(sprite_key, target_h)
-    cycle = RUN_CYCLES.get(sprite_key, []) if sprite_key in ("police", "thief") else []
-    if cycle:
-        pose = cycle[3] if jump > 0 else cycle[(int(frame) // 6) % len(cycle)]
-        ratio = pose.get_width() / max(1, pose.get_height())
-        base = pygame.transform.smoothscale(pose, (int(target_h * ratio), target_h))
-
-    sx = sy = 1.0
-    tilt = 0.0
-    bob = 0.0
-    stride_shift = 0.0
-    if jump > 0 or vy != 0:
-        # no ar: estica ao subir, inclina para frente ao descer
-        stretch = max(-1.0, min(1.0, vy / 18.0))
-        sy = 1 + 0.07 * stretch
-        sx = 1 - 0.05 * stretch
-        tilt = -7 + (-9 * stretch)
-    elif running:
-        phase = frame * 0.30
-        bob = abs(math.sin(phase)) * 11 * scale
-        stride_shift = math.sin(phase) * 4 * scale
-        tilt = -4.5 + math.sin(phase) * 3.4
-        sy = 1 + 0.05 * math.cos(phase * 2)
-        sx = 1 - 0.035 * math.cos(phase * 2)
-    sy *= squash
-    sx *= (2 - squash)
-
-    img = base
-    if abs(sx - 1) > .004 or abs(sy - 1) > .004:
-        img = pygame.transform.smoothscale(base, (max(1, int(base.get_width() * sx)), max(1, int(base.get_height() * sy))))
-    total_angle = tilt + angle
-    if abs(total_angle) > .2:
-        img = pygame.transform.rotozoom(img, total_angle, 1.0)
-    if flash > 0:
-        img = img.copy()
-        add = int(150 * min(1.0, flash))
-        img.fill((add, add // 4, add // 4, 0), special_flags=pygame.BLEND_RGB_ADD)
-    if alpha < 255:
-        img = img.copy()
-        img.set_alpha(alpha)
-
-    foot_x = x + 42 * scale + dx + stride_shift
-    foot_y = ground_y - jump + dy
-    if anchor_shadow:
-        height_k = max(0.4, 1 - jump / 260)
-        sw = max(30, int(base.get_width() * 0.7 * height_k))
-        soft_shadow(surface, int(foot_x), int(ground_y + dy - 3), sw, 16, int(110 * height_k))
-    rect = img.get_rect(midbottom=(int(foot_x), int(foot_y - bob)))
-    surface.blit(img, rect)
-
-
 def draw_name_tag(surface, center_x, y, label, color):
     w = TINY.size(label)[0] + 26
     pill(surface, (center_x - w // 2, y, w, 22), label, darken(color, .35), TINY)
 
 
 # ---------------------------------------------------------------- Itens dos personagens especiais
-def draw_item(surface, kind, pos, t, angle=0.0, start=None):
-    x, y = pos
-    if kind == "faixa":
-        # faixa: fita ondulante ligada ao ponto de origem
-        sx, sy = start or (x - 120, y)
-        pts = []
-        for i in range(21):
-            k = i / 20
-            px = sx + (x - sx) * k
-            py = sy + (y - sy) * k + math.sin(k * 9 + t * 14) * 14 * math.sin(k * math.pi)
-            pts.append((px, py))
-        pygame.draw.lines(surface, OUTLINE, False, pts, 13)
-        pygame.draw.lines(surface, (24, 24, 30), False, pts, 9)
-        pygame.draw.lines(surface, (214, 48, 56), False, pts[-6:], 9)
-        pygame.draw.circle(surface, (214, 48, 56), (int(x), int(y)), 8)
-    else:
-        if kind == "halter":
-            surf = pygame.Surface((120, 70), pygame.SRCALPHA)
-            pygame.draw.rect(surf, OUTLINE, (22, 28, 76, 14), border_radius=6)
-            pygame.draw.rect(surf, (200, 206, 216), (24, 30, 72, 10), border_radius=5)
-            for px, w in ((6, 18), (22, 14), (86, 14), (96, 18)):
-                hh = 52 if w == 18 else 40
-                pygame.draw.rect(surf, OUTLINE, (px - 2, 35 - hh // 2 - 2, w + 4, hh + 4), border_radius=5)
-                pygame.draw.rect(surf, (88, 98, 118), (px, 35 - hh // 2, w, hh), border_radius=4)
-                pygame.draw.rect(surf, (150, 164, 188), (px + 2, 35 - hh // 2 + 3, 4, hh - 6), border_radius=2)
-        elif kind == "luz":
-            surf = pygame.Surface((100, 100), pygame.SRCALPHA)
-            pygame.draw.circle(surf, (255, 222, 104, 55), (50, 50), 44)
-            pygame.draw.circle(surf, (255, 241, 174, 170), (50, 50), 28)
-            for a in range(0, 360, 45):
-                rad = math.radians(a)
-                pygame.draw.line(surf, (255, 226, 112, 210),
-                                 (50 + math.cos(rad) * 31, 50 + math.sin(rad) * 31),
-                                 (50 + math.cos(rad) * 47, 50 + math.sin(rad) * 47), 4)
-            pygame.draw.line(surf, (124, 76, 25), (50, 29), (50, 71), 8)
-            pygame.draw.line(surf, (124, 76, 25), (36, 43), (64, 43), 8)
-            pygame.draw.line(surf, GOLD, (50, 30), (50, 70), 4)
-            pygame.draw.line(surf, GOLD, (37, 43), (63, 43), 4)
-        else:  # notebook
-            surf = pygame.Surface((110, 90), pygame.SRCALPHA)
-            pygame.draw.rect(surf, OUTLINE, (14, 4, 82, 56), border_radius=7)
-            pygame.draw.rect(surf, (52, 62, 80), (17, 7, 76, 50), border_radius=5)
-            pygame.draw.rect(surf, (86, 196, 228), (22, 12, 66, 40), border_radius=3)
-            pygame.draw.line(surf, (255, 255, 255), (30, 22), (52, 22), 3)
-            pygame.draw.line(surf, (30, 90, 120), (30, 32), (70, 32), 3)
-            pygame.draw.line(surf, (30, 90, 120), (30, 40), (60, 40), 3)
-            pygame.draw.rect(surf, OUTLINE, (4, 60, 102, 14), border_radius=5)
-            pygame.draw.rect(surf, (186, 194, 206), (6, 62, 98, 10), border_radius=4)
-        img = pygame.transform.rotozoom(surf, angle, 1.0)
-        surface.blit(img, img.get_rect(center=(int(x), int(y))))
-
-
-def avatar(key, size):
-    """Retrato circular (rosto) recortado do sprite, usado no HUD."""
-    def build():
-        sprite = SPRITES.get(key)
-        surf = pygame.Surface((size, size), pygame.SRCALPHA)
-        pygame.draw.circle(surf, (24, 36, 56), (size // 2, size // 2), size // 2)
-        if sprite is not None:
-            sw, sh = sprite.get_size()
-            side = int(sw * 0.62)
-            crop = pygame.Surface((side, side), pygame.SRCALPHA)
-            crop.blit(sprite, (0, 0), pygame.Rect(int(sw * 0.28), 0, side, side))
-            crop = pygame.transform.smoothscale(crop, (size - 6, size - 6))
-            masked = pygame.Surface((size, size), pygame.SRCALPHA)
-            pygame.draw.circle(masked, (255, 255, 255, 255), (size // 2, size // 2), size // 2 - 2)
-            tmp = pygame.Surface((size, size), pygame.SRCALPHA)
-            tmp.blit(crop, (3, 3))
-            tmp.blit(masked, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-            surf.blit(tmp, (0, 0))
-        pygame.draw.circle(surf, WHITE, (size // 2, size // 2), size // 2 - 1, 2)
-        return surf
-    return cached(("avatar", key, size), build)
-
 
 def dim(surface, alpha):
     overlay = cached(("dim", alpha), lambda: _make_dim(alpha))
@@ -951,6 +727,7 @@ class OperationCapture:
         self.learn_modules_rects = []
         self.result_buttons = []
         self.back_rect = pygame.Rect(0, 0, 0, 0)
+        self.characters = CharacterRenderer(SPRITES, RUN_CYCLES)
 
     # ------------------------------------------------------------ logica
     def start(self, difficulty, language=None):
@@ -1323,8 +1100,8 @@ class OperationCapture:
                 draw_star(SCREEN, cx, y, 9, GOLD if i <= self.q_index else (120, 104, 60), OUTLINE)
             else:
                 pygame.draw.circle(SCREEN, WHITE if i <= self.q_index else (70, 90, 118), (cx, y), 4)
-        SCREEN.blit(avatar(self.selected_player, 34), (x0 - 52 + int((x1 - x0) * frac), y - 17))
-        SCREEN.blit(avatar("thief", 34), (x1 + 18, y - 17))
+        SCREEN.blit(self.characters.avatar(self.selected_player, 34), (x0 - 52 + int((x1 - x0) * frac), y - 17))
+        SCREEN.blit(self.characters.avatar("thief", 34), (x1 + 18, y - 17))
 
     # ------------------------------------------------------------ cenas de corrida
     def draw_runner(self, characters=True, ui=True, track=True):
@@ -1340,11 +1117,11 @@ class OperationCapture:
         for kind, x in self.obstacles:
             draw_obstacle(SCREEN, kind, x, GROUND_Y, self.tick)
         in_air = self.jump_y > 0
-        draw_person(SCREEN, 175, GROUND_Y, "police", self.tick, self.jump_y, 1.05,
+        self.characters.draw_person(SCREEN, 175, GROUND_Y, "police", self.tick, self.jump_y, 1.05,
                     self.selected_player, vy=self.jump_v if in_air else 0.0,
                     squash=self.land_squash, flash=self.hit_flash, running=running)
         tx = self.thief_x()
-        draw_person(SCREEN, tx, GROUND_Y, "thief", self.tick + 9, 0, .95, running=running)
+        self.characters.draw_person(SCREEN, tx, GROUND_Y, "thief", self.tick + 9, 0, .95, running=running)
         if ui:
             draw_name_tag(SCREEN, 175 + int(42 * 1.05), GROUND_Y + 22, self.player_label(), CYAN)
             draw_name_tag(SCREEN, int(tx + 42 * .95), GROUND_Y + 22, "LADRÃO", RED)
@@ -1383,7 +1160,7 @@ class OperationCapture:
             text(SCREEN, line, BOLD, WHITE, (292, 226 + i * 34), shadow=True)
         if special:
             draw_glow(SCREEN, (930, 262), 90, GOLD, .9)
-            draw_person(SCREEN, 892, 322, "police", self.tick, 0, .8, self.selected_player)
+            self.characters.draw_person(SCREEN, 892, 322, "police", self.tick, 0, .8, self.selected_player)
         for i, option in enumerate(options):
             rect = self.option_rect(i)
             hov = rect.collidepoint(mouse_pos())
@@ -1510,9 +1287,9 @@ class OperationCapture:
                     p_flash = max(0.0, 1 - (t - .42) * 4)
 
         # ---- personagens
-        draw_person(SCREEN, px0, ground, "police", self.tick, p_jump, scale, self.selected_player,
+        self.characters.draw_person(SCREEN, px0, ground, "police", self.tick, p_jump, scale, self.selected_player,
                     angle=p_ang, dx=p_dx, flash=p_flash, running=False)
-        draw_person(SCREEN, tx0, ground, "thief", self.tick, t_jump, scale, angle=t_ang, dx=t_dx, flash=t_flash, running=False)
+        self.characters.draw_person(SCREEN, tx0, ground, "thief", self.tick, t_jump, scale, angle=t_ang, dx=t_dx, flash=t_flash, running=False)
         if not good and t > .5:
             # estrelas tontas girando
             for i in range(3):
@@ -1643,12 +1420,12 @@ class OperationCapture:
             slide = (1 - ease_out(st / 18)) * -60
             title_text(SCREEN, "LADRÃO CAPTURADO!", HUGE, LIME, (640, 80 + slide), thick=4)
             # Cena final: policial parado e sorrindo, religiosa jovem e ladrão na cela.
-            draw_person(SCREEN, 200, ground, "police_victory", self.tick, 0, 1.45, running=False)
-            draw_person(SCREEN, 480, ground, "nun", self.tick, 0, 1.45, running=False)
+            self.characters.draw_person(SCREEN, 200, ground, "police_victory", self.tick, 0, 1.45, running=False)
+            self.characters.draw_person(SCREEN, 480, ground, "nun", self.tick, 0, 1.45, running=False)
             cell = pygame.Rect(760, 238, 252, 298)
             panel(SCREEN, cell, (7, 13, 24, 220), 8, (118, 132, 152), 4, shadow=True, sheen=False)
             pygame.draw.rect(SCREEN, (20, 29, 42), cell.inflate(-12, -12), border_radius=3)
-            draw_person(SCREEN, 810, ground, "thief", self.tick, 0, 1.3, running=False, angle=-4)
+            self.characters.draw_person(SCREEN, 810, ground, "thief", self.tick, 0, 1.3, running=False, angle=-4)
             bar_color = (172, 184, 200)
             for bx in range(cell.left + 12, cell.right - 5, 34):
                 pygame.draw.line(SCREEN, (60, 70, 84), (bx + 3, cell.top + 7), (bx + 3, cell.bottom - 7), 8)
@@ -1666,8 +1443,8 @@ class OperationCapture:
             title_text(SCREEN, "O LADRÃO ESCAPOU!", HUGE, RED, (640, 80), thick=4)
             text(SCREEN, self.result_reason, FONT, MUTED, (640, 128), True, shadow=True)
             escape_x = 700 + min(st, 200) * 0.6
-            draw_person(SCREEN, escape_x, ground, "thief", self.tick, 0, 1.5)
-            draw_person(SCREEN, 300, ground, "police", self.tick, 0, 1.5,
+            self.characters.draw_person(SCREEN, escape_x, ground, "thief", self.tick, 0, 1.5)
+            self.characters.draw_person(SCREEN, 300, ground, "police", self.tick, 0, 1.5,
                         self.selected_player, running=False, angle=10)
             speech_bubble(SCREEN, (escape_x + 70, 250), "Até mais!", (escape_x + 70, 330),
                           FONT, 300, pop=ease_out((st - 16) / 12))
@@ -1707,8 +1484,8 @@ class OperationCapture:
         dim(SCREEN, 70)
 
     def draw_chasers(self):
-        draw_person(SCREEN, 24, GROUND_Y + 6, "police", self.tick, 0, 1.25)
-        draw_person(SCREEN, 1060, GROUND_Y + 6, "thief", self.tick + 7, 0, 1.25)
+        self.characters.draw_person(SCREEN, 24, GROUND_Y + 6, "police", self.tick, 0, 1.25)
+        self.characters.draw_person(SCREEN, 1060, GROUND_Y + 6, "thief", self.tick + 7, 0, 1.25)
 
     def draw_home(self):
         self.menu_backdrop()
@@ -1815,7 +1592,7 @@ class OperationCapture:
             panel(SCREEN, r, (*mix((16, 31, 50), color, .30 if hov else .13), 246),
                   22, lighten(color, .25) if hov else color, 4 if hov else 3)
             pygame.draw.circle(SCREEN, mix((16, 28, 44), color, .25), (r.centerx, r.y + 85), 72)
-            draw_person(SCREEN, r.centerx - int(42 * .85), r.y + 153, "police",
+            self.characters.draw_person(SCREEN, r.centerx - int(42 * .85), r.y + 153, "police",
                         self.tick + i * 3, 0, .85, sprite_key, running=hov)
             text(SCREEN, label, BOLD, WHITE, (r.centerx, r.y + 166), True, shadow=True)
             pill(SCREEN, (r.x + 44, r.bottom - 34, r.w - 88, 25), "SELECIONAR", darken(color, .35), TINY)
@@ -1833,10 +1610,10 @@ class OperationCapture:
         title_text(SCREEN, "OPERAÇÃO CAPTURA", TITLE, WHITE, (640, 68), thick=3)
         text(SCREEN, "MISSÃO PREPARADA", SMALL, CYAN, (640, 108), True, shadow=True)
 
-        draw_person(SCREEN, 165, 550, "police", self.tick, 0, 1.45,
+        self.characters.draw_person(SCREEN, 165, 550, "police", self.tick, 0, 1.45,
                     self.selected_player, running=not self.reduced_motion)
         draw_name_tag(SCREEN, 165 + int(42 * 1.45), 566, self.player_label(), CYAN)
-        draw_person(SCREEN, 1000, 550, "thief", self.tick + 8, 0, 1.35,
+        self.characters.draw_person(SCREEN, 1000, 550, "thief", self.tick + 8, 0, 1.35,
                     running=not self.reduced_motion)
         draw_name_tag(SCREEN, 1000 + int(42 * 1.35), 566, "ALVO", RED)
 
