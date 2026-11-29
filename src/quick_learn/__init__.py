@@ -1,2 +1,4 @@
 def main() -> None:
-    print("Hello from quick-learn!")
+    from .operacao_captura import OperationCapture
+
+    OperationCapture().run()

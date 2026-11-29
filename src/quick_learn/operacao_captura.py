@@ -25,7 +25,7 @@ import sys
 import webbrowser
 from array import array
 import pygame
-from study_content import STUDY
+from .study_content import STUDY
 
 pygame.init()
 
