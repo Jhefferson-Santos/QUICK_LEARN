@@ -57,3 +57,14 @@ impacto, celebracao e golpes exclusivos por personagem.
 APRESENTACAO
 Leia ROTEIRO_APRESENTACAO.md para uma demonstracao sugerida de 5 minutos.
 As fontes de pesquisa estao em FONTES_E_REFERENCIAS.md.
+
+## Equipe e contribuições
+
+| Integrante | RA | Contribuição |
+| --- | --- | --- |
+| Kessia de Fatima Araujo Brito | 823119109 | Definição de fluxo do usuário |
+| Gustavo Moreira Amadeu | 824142285 | Definição de fluxo do usuário |
+| Jhefferson Vergara Santos | 823148248 | Desenvolvimento |
+| Marcelo Amaral de Souza | 824144947 | Idealização inicial e Desenvolvimento |
+| Julia Noveline Britto | 82415295 | Identidade visual e Desenvolvimento |
+| Samara Kevia Batista Gomes | 824154681 | Identidade visual |
