@@ -47,6 +47,16 @@ from .visual_config import (
 from .characters import CharacterRenderer, draw_item
 from .effects import Effects
 from .code_view import draw_code_window
+from .widgets import (
+    FONT_NAMES,
+    Widgets,
+    draw_coin,
+    draw_heart,
+    draw_icon,
+    fit_font,
+    make_font,
+    mouse_pos,
+)
 
 pygame.init()
 
@@ -62,21 +72,6 @@ DISPLAY = pygame.display.set_mode((W, H), pygame.SCALED | pygame.RESIZABLE)
 SCREEN = pygame.Surface((W, H)).convert()
 pygame.display.set_caption("Operação Captura | Quick Learn")
 CLOCK = pygame.time.Clock()
-
-FONT_NAMES = "segoeui,segoeuivariable,seguiemj,opensans,arial,helvetica"
-
-
-def make_font(size, bold=False):
-    return pygame.font.SysFont(FONT_NAMES, size, bold=bold)
-
-
-def fit_font(value, max_width, start_size=52, min_size=24, bold=True):
-    """Retorna uma fonte que mantém o texto dentro da largura informada."""
-    for size in range(start_size, min_size - 1, -2):
-        candidate = make_font(size, bold)
-        if candidate.size(str(value))[0] <= max_width:
-            return candidate
-    return make_font(min_size, bold)
 
 
 FONT = make_font(22)
@@ -283,196 +278,10 @@ OBSTACLES_BY_LEVEL = {
     "Dificil": ["BURACO", "MURO", "CARRO", "CACHORRO", "CONE", "BARREIRA", "CARRO", "MURO"],
 }
 
-# ---------------------------------------------------------------- Cache e primitivas
-def mouse_pos():
-    try:
-        return pygame.mouse.get_pos()
-    except pygame.error:
-        return (-1, -1)
-
-
-def is_hover(rect):
-    return pygame.Rect(rect).collidepoint(mouse_pos())
-
-
-# ---------------------------------------------------------------- Icones vetoriais
-def heart_points(cx, cy, size):
-    pts = []
-    for i in range(36):
-        t = i / 36 * math.tau
-        x = 16 * math.sin(t) ** 3
-        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
-        pts.append((cx + x * size / 34, cy + y * size / 34 - size * 0.04))
-    return pts
-
-
-def draw_heart(surface, cx, cy, size, full=True, pulse=0.0):
-    size = size * (1 + pulse)
-    pts = heart_points(cx, cy, size)
-    if full:
-        pygame.draw.polygon(surface, (255, 84, 102), pts)
-        pygame.draw.polygon(surface, (140, 24, 48), pts, 2)
-        pygame.draw.circle(surface, (255, 190, 200), (int(cx - size * 0.2), int(cy - size * 0.18)), max(2, int(size * 0.09)))
-    else:
-        pygame.draw.polygon(surface, (38, 50, 72), pts)
-        pygame.draw.polygon(surface, (84, 100, 126), pts, 2)
-
-
-def draw_coin(surface, cx, cy, r):
-    pygame.draw.circle(surface, (176, 112, 20), (cx, cy + 1), r)
-    pygame.draw.circle(surface, GOLD, (cx, cy), r)
-    pygame.draw.circle(surface, (255, 226, 130), (cx, cy), max(2, r - 4), 2)
-    pygame.draw.line(surface, (190, 125, 25), (cx, cy - r // 2), (cx, cy + r // 2), 2)
-
-
-def draw_icon(surface, kind, center, size, color):
-    cx, cy = center
-    s = size
-    if kind == "quiz":
-        pygame.draw.circle(surface, color, center, s // 2, 5)
-        fnt = cached(("qfont", s), lambda: make_font(int(s * .8), True))
-        text(surface, "?", fnt, color, (cx, cy + 1), True)
-    elif kind == "book":
-        left = [(cx - s * .5, cy - s * .3), (cx, cy - s * .18), (cx, cy + s * .38), (cx - s * .5, cy + s * .26)]
-        right = [(cx + s * .5, cy - s * .3), (cx, cy - s * .18), (cx, cy + s * .38), (cx + s * .5, cy + s * .26)]
-        pygame.draw.polygon(surface, color, left)
-        pygame.draw.polygon(surface, lighten(color, .25), right)
-        pygame.draw.polygon(surface, (14, 24, 40), left, 3)
-        pygame.draw.polygon(surface, (14, 24, 40), right, 3)
-        for i in range(3):
-            yy = cy - s * .06 + i * s * .1
-            pygame.draw.line(surface, (14, 24, 40), (cx - s * .38, yy - s * .02), (cx - s * .1, yy + s * .03), 2)
-            pygame.draw.line(surface, (14, 24, 40), (cx + s * .1, yy + s * .03), (cx + s * .38, yy - s * .02), 2)
-    elif kind == "back":
-        pygame.draw.line(surface, color, (cx + s * .3, cy), (cx - s * .3, cy), 4)
-        pygame.draw.line(surface, color, (cx - s * .3, cy), (cx - s * .05, cy - s * .25), 4)
-        pygame.draw.line(surface, color, (cx - s * .3, cy), (cx - s * .05, cy + s * .25), 4)
-    elif kind == "bulb":
-        pygame.draw.circle(surface, color, (cx, int(cy - s * .1)), int(s * .3))
-        pygame.draw.rect(surface, darken(color, .35), (cx - s * .14, cy + s * .2, s * .28, s * .16), border_radius=3)
-    elif kind == "link":
-        pygame.draw.rect(surface, color, (cx - s * .4, cy - s * .2, s * .5, s * .4), 3, border_radius=8)
-        pygame.draw.rect(surface, color, (cx - s * .1, cy - s * .2, s * .5, s * .4), 3, border_radius=8)
-    elif kind == "clock":
-        pygame.draw.circle(surface, color, center, s // 2, 3)
-        pygame.draw.line(surface, color, center, (cx, cy - s * .3), 3)
-        pygame.draw.line(surface, color, center, (cx + s * .2, cy + s * .08), 3)
-
-
-def draw_lang_badge(surface, lang, center, size, selected=False):
-    color, short, _, _ = LANG_STYLE[lang]
-    rect = pygame.Rect(0, 0, size, size)
-    rect.center = center
-    pygame.draw.rect(surface, darken(color, .45), rect.move(0, 4), border_radius=size // 4)
-    pygame.draw.rect(surface, color, rect, border_radius=size // 4)
-    shine = pygame.Rect(rect.x + 4, rect.y + 4, rect.w - 8, rect.h // 2 - 4)
-    sh = pygame.Surface(shine.size, pygame.SRCALPHA)
-    pygame.draw.rect(sh, (255, 255, 255, 46), (0, 0, shine.w, shine.h), border_radius=size // 5)
-    surface.blit(sh, shine)
-    pygame.draw.rect(surface, lighten(color, .45), rect, 2, border_radius=size // 4)
-    fnt = cached(("badgefont", size), lambda: make_font(max(14, int(size * .42)), True))
-    text(surface, short, fnt, WHITE, rect.center, True, shadow=True)
-
-
-def keycap(surface, label, center, font=None, min_w=34, color=(232, 238, 246)):
-    font = font or TINY
-    img = font.render(label, True, (28, 38, 56))
-    w = max(min_w, img.get_width() + 18)
-    rect = pygame.Rect(0, 0, w, 28)
-    rect.center = center
-    pygame.draw.rect(surface, (90, 104, 128), rect.move(0, 3), border_radius=7)
-    pygame.draw.rect(surface, color, rect, border_radius=7)
-    pygame.draw.rect(surface, (255, 255, 255), rect.inflate(-6, -6), 1, border_radius=5)
-    surface.blit(img, img.get_rect(center=rect.center))
-    return rect
-
-
-def pill(surface, rect, label, color, font=None, text_color=WHITE):
-    font = font or TINY
-    rect = pygame.Rect(rect)
-    pygame.draw.rect(surface, color, rect, border_radius=rect.h // 2)
-    pygame.draw.rect(surface, lighten(color, .35), rect, 1, border_radius=rect.h // 2)
-    text(surface, label, font, text_color, rect.center, True)
-
-
-def speech_bubble(surface, center, message, tail_to, font=None, max_w=300, color=(250, 252, 255), ink=INK, pop=1.0):
-    font = font or SMALL
-    lines = wrap_lines(message, font, max_w)
-    lw = max(font.size(l)[0] for l in lines)
-    lh = font.get_linesize()
-    w, h = lw + 36, lh * len(lines) + 24
-    w, h = int(w * pop), int(h * pop)
-    if w < 10:
-        return
-    rect = pygame.Rect(0, 0, w, h)
-    rect.center = center
-    tx, ty = tail_to
-    base_x = max(rect.left + 22, min(rect.right - 22, tx))
-    tail = [(base_x - 12, rect.bottom - 2), (base_x + 12, rect.bottom - 2), (tx, ty)]
-    pygame.draw.polygon(surface, (10, 16, 28), [(p[0], p[1] + 3) for p in tail])
-    pygame.draw.rect(surface, (10, 16, 28), rect.move(0, 4), border_radius=16)
-    pygame.draw.rect(surface, color, rect, border_radius=16)
-    pygame.draw.polygon(surface, color, tail)
-    pygame.draw.rect(surface, ink, rect, 3, border_radius=16)
-    pygame.draw.line(surface, ink, tail[0], tail[2], 3)
-    pygame.draw.line(surface, ink, tail[1], tail[2], 3)
-    pygame.draw.line(surface, color, (tail[0][0] + 3, tail[0][1]), (tail[1][0] - 3, tail[1][1]), 5)
-    if pop >= 0.95:
-        for i, line in enumerate(lines):
-            text(surface, line, font, ink, (rect.centerx, rect.y + 12 + lh // 2 + i * lh), True)
-
-
-# ---------------------------------------------------------------- Botoes
-def button(surface, rect, label, accent=CYAN, selected=False, font=None, sub=None, hover=None, badge=None, number=None):
-    """Botao grande com hover, destaque e faixa de cor."""
-    rect = pygame.Rect(rect)
-    hov = is_hover(rect) if hover is None else hover
-    lift = -3 if hov else 0
-    r = rect.move(0, lift)
-    base = (31, 58, 84, 238)
-    if selected:
-        base = (*mix((31, 58, 84), accent, .45), 245)
-    elif hov:
-        base = (*mix((31, 58, 84), accent, .22), 245)
-    panel(surface, r, base, 14, accent if (selected or hov) else mix(accent, (60, 80, 105), .55), 3 if (selected or hov) else 2, shadow=True)
-    pygame.draw.rect(surface, accent, (r.x + 10, r.y + 10, 6, r.h - 20), border_radius=3)
-    font = font or BOLD
-    cx = r.centerx + (14 if badge or number else 6)
-    if badge:
-        draw_lang_badge(surface, badge, (r.x + 52, r.centery), min(r.h - 22, 48))
-    if number is not None:
-        pygame.draw.circle(surface, accent, (r.x + 42, r.centery), 17)
-        text(surface, str(number), SMALL, INK, (r.x + 42, r.centery), True)
-    if sub:
-        text(surface, label, font, WHITE, (cx, r.centery - 12), True, shadow=True)
-        text(surface, sub, TINY, MUTED, (cx, r.centery + 16), True)
-    else:
-        text(surface, label, font, WHITE, (cx, r.centery), True, shadow=True)
-    return r
-
-
-def back_button(surface, pos=(28, 26)):
-    rect = pygame.Rect(pos[0], pos[1], 196, 46)
-    hov = is_hover(rect)
-    panel(surface, rect, (24, 38, 58, 235) if not hov else (44, 72, 100, 245), 23, MUTED if hov else (88, 108, 134), 2)
-    draw_icon(surface, "back", (rect.x + 30, rect.centery), 26, WHITE)
-    text(surface, "VOLTAR", SMALL, WHITE, (rect.x + 56, rect.centery - 11))
-    keycap(surface, "ESC", (rect.right - 34, rect.centery), TINY, 40)
-    return rect
-
-
 # ---------------------------------------------------------------- Efeitos (particulas, tremor, textos flutuantes)
 FX = Effects(MID_BOLD)
 
-
-# ---------------------------------------------------------------- Personagens
-def draw_name_tag(surface, center_x, y, label, color):
-    w = TINY.size(label)[0] + 26
-    pill(surface, (center_x - w // 2, y, w, 22), label, darken(color, .35), TINY)
-
-
 # ---------------------------------------------------------------- Itens dos personagens especiais
-
 def dim(surface, alpha):
     overlay = cached(("dim", alpha), lambda: _make_dim(alpha))
     surface.blit(overlay, (0, 0))
@@ -554,6 +363,12 @@ class OperationCapture:
         self.result_buttons = []
         self.back_rect = pygame.Rect(0, 0, 0, 0)
         self.characters = CharacterRenderer(SPRITES, RUN_CYCLES)
+        self.widgets = Widgets(
+            small=SMALL,
+            tiny=TINY,
+            bold=BOLD,
+            lang_style=LANG_STYLE
+        )
 
     # ------------------------------------------------------------ logica
     def start(self, difficulty, language=None):
@@ -862,8 +677,8 @@ class OperationCapture:
         panel(SCREEN, (24, 14, 330, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
         pygame.draw.rect(SCREEN, diff["color"], (36, 26, 6, 36), border_radius=3)
         text(SCREEN, MAP_LABEL[self.difficulty], BOLD, WHITE, (54, 20), shadow=True)
-        pill(SCREEN, (54, 48, 78, 20), diff["label"], diff["color"], TINY, INK)
-        draw_lang_badge(SCREEN, self.selected_language, (316, 44), 36)
+        self.widgets.pill(SCREEN, (54, 48, 78, 20), diff["label"], diff["color"], TINY, INK)
+        self.widgets.draw_lang_badge(SCREEN, self.selected_language, (316, 44), 36)
         # pontuacao e meta
         panel(SCREEN, (370, 14, 540, 60), (13, 24, 42, 215), 18, (68, 91, 120), 1)
         draw_coin(SCREEN, 398, 44, 15)
@@ -895,18 +710,18 @@ class OperationCapture:
 
     def draw_hint_chips(self):
         panel(SCREEN, (24, 86, 340, 40), (13, 24, 42, 200), 20, None, 0, shadow=False)
-        keycap(SCREEN, "ESPAÇO", (78, 106), TINY, 62)
+        self.widgets.keycap(SCREEN, "ESPAÇO", (78, 106), TINY, 62)
         text(SCREEN, "ou", TINY, MUTED, (126, 98))
-        keycap(SCREEN, "↑", (160, 106), SMALL, 30)
+        self.widgets.keycap(SCREEN, "↑", (160, 106), SMALL, 30)
         text(SCREEN, "PULAR OBSTÁCULOS", TINY, WHITE, (186, 98))
         panel(SCREEN, (1006, 86, 250, 40), (13, 24, 42, 200), 20, None, 0, shadow=False)
-        keycap(SCREEN, "L", (1034, 106), TINY, 30)
+        self.widgets.keycap(SCREEN, "L", (1034, 106), TINY, 30)
         text(SCREEN, "BIBLIOTECA", TINY, WHITE, (1056, 98))
-        pill(SCREEN, (1160, 94, 84, 24), f"BÔNUS {self.bonuses}", (146, 108, 24), TINY, WHITE)
+        self.widgets.pill(SCREEN, (1160, 94, 84, 24), f"BÔNUS {self.bonuses}", (146, 108, 24), TINY, WHITE)
         panel(SCREEN, (544, 86, 192, 30), (13, 24, 42, 190), 15, None, 0, shadow=False)
-        keycap(SCREEN, "P", (568, 101), TINY, 24)
+        self.widgets.keycap(SCREEN, "P", (568, 101), TINY, 24)
         text(SCREEN, "PAUSA", TINY, WHITE, (586, 93))
-        keycap(SCREEN, "M", (654, 101), TINY, 24)
+        self.widgets.keycap(SCREEN, "M", (654, 101), TINY, 24)
         text(SCREEN, "SOM", TINY, WHITE, (672, 93))
 
     def thief_x(self):
@@ -949,8 +764,8 @@ class OperationCapture:
         tx = self.thief_x()
         self.characters.draw_person(SCREEN, tx, GROUND_Y, "thief", self.tick + 9, 0, .95, running=running)
         if ui:
-            draw_name_tag(SCREEN, 175 + int(42 * 1.05), GROUND_Y + 22, self.player_label(), CYAN)
-            draw_name_tag(SCREEN, int(tx + 42 * .95), GROUND_Y + 22, "LADRÃO", RED)
+            self.widgets.draw_name_tag(SCREEN, 175 + int(42 * 1.05), GROUND_Y + 22, self.player_label(), CYAN)
+            self.widgets.draw_name_tag(SCREEN, int(tx + 42 * .95), GROUND_Y + 22, "LADRÃO", RED)
 
     def option_rect(self, i):
         return pygame.Rect(292, 312 + i * 54, 696, 46)
@@ -963,7 +778,7 @@ class OperationCapture:
         accent = GOLD if special else CYAN
         card = pygame.Rect(250, 132, 780, 440)
         panel(SCREEN, card, (12, 22, 40, 184), 24, accent, 3)
-        draw_lang_badge(SCREEN, lang, (292 + 16, 168), 34)
+        self.widgets.draw_lang_badge(SCREEN, lang, (292 + 16, 168), 34)
         text(SCREEN, lang.upper(), BOLD, WHITE, (336, 152), shadow=True)
         # progresso das 10 perguntas
         for i in range(10):
@@ -977,7 +792,7 @@ class OperationCapture:
             if n == self.q_index + 1:
                 pygame.draw.circle(SCREEN, WHITE, (cx, 168), 11, 2)
         if special:
-            pill(SCREEN, (292, 192, 330, 24), f"ESPECIAL +1 BÔNUS  ·  {special[0]}", (122, 78, 160), TINY)
+            self.widgets.pill(SCREEN, (292, 192, 330, 24), f"ESPECIAL +1 BÔNUS  ·  {special[0]}", (122, 78, 160), TINY)
             text(SCREEN, f"PERGUNTA {self.q_index + 1} DE 10", TINY, MUTED, (650, 197))
         else:
             text(SCREEN, f"PERGUNTA {self.q_index + 1} DE 10   ·   DESAFIO DE PROGRAMAÇÃO", TINY, MUTED, (292, 197))
@@ -1003,11 +818,11 @@ class OperationCapture:
             pygame.draw.circle(SCREEN, accent if hov or self.selected == i else (92, 128, 156), (r.x + 28, r.centery), 15)
             text(SCREEN, str(i + 1), SMALL, INK, (r.x + 28, r.centery), True)
             text(SCREEN, option, FONT, WHITE, (r.x + 56, r.centery - 13))
-        keycap(SCREEN, "1", (300, 492), TINY, 26)
-        keycap(SCREEN, "2", (330, 492), TINY, 26)
-        keycap(SCREEN, "3", (360, 492), TINY, 26)
+        self.widgets.keycap(SCREEN, "1", (300, 492), TINY, 26)
+        self.widgets.keycap(SCREEN, "2", (330, 492), TINY, 26)
+        self.widgets.keycap(SCREEN, "3", (360, 492), TINY, 26)
         text(SCREEN, "ou clique na resposta", TINY, MUTED, (382, 484))
-        keycap(SCREEN, "L", (790, 492), TINY, 26)
+        self.widgets.keycap(SCREEN, "L", (790, 492), TINY, 26)
         text(SCREEN, f"consultar estudo (bônus: {self.bonuses})", TINY, MUTED, (812, 484))
         if self.answered:
             feedback_color = GREEN if self.answer_correct else RED
@@ -1129,9 +944,9 @@ class OperationCapture:
         if special:
             shout = self.special_dialogue(special)
             if good and .10 < t < .92:
-                speech_bubble(SCREEN, (pfoot, ground - 285), shout[0], (pfoot + 10, ground - 215), FONT, 300, pop=ease_out((t - .10) * 8))
+                self.widgets.speech_bubble(SCREEN, (pfoot, ground - 285), shout[0], (pfoot + 10, ground - 215), FONT, 300, pop=ease_out((t - .10) * 8))
             if not good and t > .42:
-                speech_bubble(SCREEN, (pfoot, ground - 295), shout[1], (pfoot + 8, ground - 220),
+                self.widgets.speech_bubble(SCREEN, (pfoot, ground - 295), shout[1], (pfoot + 8, ground - 220),
                               FONT, 390, pop=ease_out((t - .42) * 7))
         # ---- banner
         title = "ACERTOU!" if good else "RESPOSTA INCORRETA!"
@@ -1148,7 +963,7 @@ class OperationCapture:
         # ---- legenda
         panel(SCREEN, (170, 590, 940, 96), (12, 22, 40, 240), 20, GOLD if good else RED, 3)
         if special:
-            pill(SCREEN, (200, 576, 340, 28), f"{special[1].upper()}  ·  RECOMPENSA: 1 BÔNUS", (122, 78, 160), TINY)
+            self.widgets.pill(SCREEN, (200, 576, 340, 28), f"{special[1].upper()}  ·  RECOMPENSA: 1 BÔNUS", (122, 78, 160), TINY)
         for i, line in enumerate(wrap_lines(self.action_label, FONT, 880)[:2]):
             text(SCREEN, line, FONT, WHITE, (640, 614 + i * 28), True, shadow=True)
         text(SCREEN, "A perseguição continua…", SMALL, MUTED, (640, 668), True)
@@ -1169,7 +984,7 @@ class OperationCapture:
         for i, lesson in enumerate(lessons):
             r = pygame.Rect(rect.x, rect.y + i * step, 250, step - 6)
             module_font = TINY if n > 8 or len(lesson[0]) > 20 else SMALL
-            button(SCREEN, r, lesson[0], lighten(accent, .25), self_selected(index, i), module_font, number=i + 1)
+            self.widgets.button(SCREEN, r, lesson[0], lighten(accent, .25), self_selected(index, i), module_font, number=i + 1)
             module_rects.append((r, i))
         
         # conteudo
@@ -1200,10 +1015,10 @@ class OperationCapture:
         for i in range(n):
             pygame.draw.circle(SCREEN, CYAN if i == index else (60, 80, 106), (cx + 24 + 150 + i * 16, fy + 12), 5)
         if hint == "study":
-            keycap(SCREEN, "←", (cx + cw - 470, fy + 12), SMALL, 30)
-            keycap(SCREEN, "→", (cx + cw - 434, fy + 12), SMALL, 30)
+            self.widgets.keycap(SCREEN, "←", (cx + cw - 470, fy + 12), SMALL, 30)
+            self.widgets.keycap(SCREEN, "→", (cx + cw - 434, fy + 12), SMALL, 30)
             text(SCREEN, "lição", TINY, MUTED, (cx + cw - 412, fy + 4))
-        keycap(SCREEN, "W", (cx + cw - 230, fy + 12), TINY, 30)
+        self.widgets.keycap(SCREEN, "W", (cx + cw - 230, fy + 12), TINY, 30)
         text(SCREEN, "abrir referência online", TINY, MUTED, (cx + cw - 208, fy + 4))
         return module_rects
 
@@ -1224,7 +1039,7 @@ class OperationCapture:
         self.study_tabs = []
         for i, lang in enumerate(LANGUAGES):
             rect = pygame.Rect(90 + i * 222, 168, 206, 46)
-            button(SCREEN, rect, lang, LANG_STYLE[lang][0], self.study_language == lang, SMALL, badge=lang)
+            self.widgets.button(SCREEN, rect, lang, LANG_STYLE[lang][0], self.study_language == lang, SMALL, badge=lang)
             self.study_tabs.append((rect, lang))
         self.study_index = max(0, min(self.study_index, len(STUDY[self.study_language]) - 1))
         self.study_modules = self.draw_lesson_view((90, 232, 1100, 442), self.study_language, self.study_index, "study")
@@ -1264,10 +1079,10 @@ class OperationCapture:
             pygame.draw.rect(SCREEN, GOLD, (cell.centerx - 13, cell.centery - 9, 26, 24), border_radius=5)
             pygame.draw.circle(SCREEN, INK, (cell.centerx, cell.centery), 4)
             pop = ease_out((st - 20) / 14)
-            speech_bubble(SCREEN, (604, 188), "Você precisa de Deus pra sair dessa vida.", (558, 292), FONT, 430, pop=pop)
-            draw_name_tag(SCREEN, 200 + int(42 * 1.45), ground + 20, "POLICIAL", CYAN)
-            draw_name_tag(SCREEN, 480 + int(42 * 1.45), ground + 20, "RELIGIOSA", PURPLE)
-            draw_name_tag(SCREEN, cell.centerx, ground + 20, "LADRÃO PRESO", RED)
+            self.widgets.speech_bubble(SCREEN, (604, 188), "Você precisa de Deus pra sair dessa vida.", (558, 292), FONT, 430, pop=pop)
+            self.widgets.draw_name_tag(SCREEN, 200 + int(42 * 1.45), ground + 20, "POLICIAL", CYAN)
+            self.widgets.draw_name_tag(SCREEN, 480 + int(42 * 1.45), ground + 20, "RELIGIOSA", PURPLE)
+            self.widgets.draw_name_tag(SCREEN, cell.centerx, ground + 20, "LADRÃO PRESO", RED)
         else:
             title_text(SCREEN, "O LADRÃO ESCAPOU!", HUGE, RED, (640, 80), thick=4)
             text(SCREEN, self.result_reason, FONT, MUTED, (640, 128), True, shadow=True)
@@ -1275,7 +1090,7 @@ class OperationCapture:
             self.characters.draw_person(SCREEN, escape_x, ground, "thief", self.tick, 0, 1.5)
             self.characters.draw_person(SCREEN, 300, ground, "police", self.tick, 0, 1.5,
                         self.selected_player, running=False, angle=10)
-            speech_bubble(SCREEN, (escape_x + 70, 250), "Até mais!", (escape_x + 70, 330),
+            self.widgets.speech_bubble(SCREEN, (escape_x + 70, 250), "Até mais!", (escape_x + 70, 330),
                           FONT, 300, pop=ease_out((st - 16) / 12))
             for i in range(3):
                 a = self.tick * .12 + i * math.tau / 3
@@ -1304,7 +1119,7 @@ class OperationCapture:
             panel(SCREEN, r.move(0, -3 if hov else 0), (*mix((24, 40, 62), color, .35 if hov else .15), 240), 27, color, 3, shadow=True)
             label_font = SMALL if label == "JOGAR DE NOVO" else BTN_FONT
             text(SCREEN, label, label_font, WHITE, (r.centerx - 28, r.centery - 3 if hov else r.centery), True, shadow=True)
-            keycap(SCREEN, key, (r.right - 48, r.centery - (3 if hov else 0)), TINY, 30 if key != "ENTER" else 54)
+            self.widgets.keycap(SCREEN, key, (r.right - 48, r.centery - (3 if hov else 0)), TINY, 30 if key != "ENTER" else 54)
             self.result_buttons.append((r, action))
 
     # ------------------------------------------------------------ menus
@@ -1341,14 +1156,14 @@ class OperationCapture:
             text(SCREEN, title, BOLD, WHITE, (r.centerx, r.y + 30), True, shadow=True)
             for i, line in enumerate(subtitle.split("\n")):
                 text(SCREEN, line, SMALL, MUTED, (r.x + 138, r.y + 72 + i * 24))
-            pill(SCREEN, (r.x + 28, r.bottom - 52, r.w - 56, 34), "      JOGAR" if state == "test_language" else "      ESTUDAR", darken(color, .3) if not hov else color, SMALL,
+            self.widgets.pill(SCREEN, (r.x + 28, r.bottom - 52, r.w - 56, 34), "      JOGAR" if state == "test_language" else "      ESTUDAR", darken(color, .3) if not hov else color, SMALL,
                  WHITE if not hov else INK)
-            keycap(SCREEN, key, (r.centerx - 50, r.bottom - 35), TINY, 26)
+            self.widgets.keycap(SCREEN, key, (r.centerx - 50, r.bottom - 35), TINY, 26)
             cards.append((rect, state))
         # linguagens disponiveis
         for i, lang in enumerate(LANGUAGES):
             x = 330 + i * 124
-            draw_lang_badge(SCREEN, lang, (x + 17, 522), 32)
+            self.widgets.draw_lang_badge(SCREEN, lang, (x + 17, 522), 32)
             text(SCREEN, lang, SMALL, WHITE, (x + 40, 512), shadow=True)
         return cards
 
@@ -1369,10 +1184,10 @@ class OperationCapture:
                 if hov:
                     draw_glow(SCREEN, r.center, 190, lighten(color, .2), .55)
                 panel(SCREEN, r, (*mix((18, 36, 56), color, .35 if hov else .14), 244), 22, lighten(color, .3) if hov else color, 4 if hov else 3)
-                draw_lang_badge(SCREEN, option, (r.centerx, r.y + 80), 92, hov)
+                self.widgets.draw_lang_badge(SCREEN, option, (r.centerx, r.y + 80), 92, hov)
                 text(SCREEN, option.upper(), BOLD, WHITE, (r.centerx, r.y + 158), True, shadow=True)
                 text(SCREEN, LANG_STYLE[option][2], TINY, MUTED, (r.centerx, r.y + 190), True)
-                keycap(SCREEN, str(i + 1), (r.centerx, r.bottom - 24), TINY, 28)
+                self.widgets.keycap(SCREEN, str(i + 1), (r.centerx, r.bottom - 24), TINY, 28)
                 buttons.append((rect, option))
         else:
             for i, option in enumerate(options):
@@ -1390,9 +1205,9 @@ class OperationCapture:
                     draw_star(SCREEN, r.centerx - 30 + s * 30, r.y + 238, 11, GOLD if s < info["stars"] else (46, 62, 86), OUTLINE if s < info["stars"] else (86, 104, 130))
                 for j, line in enumerate(info["desc"].split("\n")):
                     text(SCREEN, line, SMALL, MUTED, (r.centerx, r.y + 268 + j * 22), True)
-                keycap(SCREEN, str(i + 1), (r.right - 34, r.y + 28), TINY, 28)
+                self.widgets.keycap(SCREEN, str(i + 1), (r.right - 34, r.y + 28), TINY, 28)
                 buttons.append((rect, option))
-        back = back_button(SCREEN)
+        back = self.widgets.back_button(SCREEN)
         return buttons, back
 
     def draw_character_select(self):
@@ -1424,11 +1239,11 @@ class OperationCapture:
             self.characters.draw_person(SCREEN, r.centerx - int(42 * .85), r.y + 153, "police",
                         self.tick + i * 3, 0, .85, sprite_key, running=hov)
             text(SCREEN, label, BOLD, WHITE, (r.centerx, r.y + 166), True, shadow=True)
-            pill(SCREEN, (r.x + 44, r.bottom - 34, r.w - 88, 25), "SELECIONAR", darken(color, .35), TINY)
-            keycap(SCREEN, str(i + 1), (r.right - 26, r.y + 25), TINY, 26)
+            self.widgets.pill(SCREEN, (r.x + 44, r.bottom - 34, r.w - 88, 25), "SELECIONAR", darken(color, .35), TINY)
+            self.widgets.keycap(SCREEN, str(i + 1), (r.right - 26, r.y + 25), TINY, 26)
             buttons.append((rect, sprite_key))
 
-        back = back_button(SCREEN)
+        back = self.widgets.back_button(SCREEN)
         return buttons, back
 
     def draw_briefing(self):
@@ -1441,16 +1256,16 @@ class OperationCapture:
 
         self.characters.draw_person(SCREEN, 165, 550, "police", self.tick, 0, 1.45,
                     self.selected_player, running=not self.reduced_motion)
-        draw_name_tag(SCREEN, 165 + int(42 * 1.45), 566, self.player_label(), CYAN)
+        self.widgets.draw_name_tag(SCREEN, 165 + int(42 * 1.45), 566, self.player_label(), CYAN)
         self.characters.draw_person(SCREEN, 1000, 550, "thief", self.tick + 8, 0, 1.35,
                     running=not self.reduced_motion)
-        draw_name_tag(SCREEN, 1000 + int(42 * 1.35), 566, "ALVO", RED)
+        self.widgets.draw_name_tag(SCREEN, 1000 + int(42 * 1.35), 566, "ALVO", RED)
 
         info = pygame.Rect(360, 132, 560, 408)
         panel(SCREEN, info, (18, 34, 55, 238), 22, (74, 103, 138), 2)
-        draw_lang_badge(SCREEN, self.selected_language, (404, 176), 48)
+        self.widgets.draw_lang_badge(SCREEN, self.selected_language, (404, 176), 48)
         text(SCREEN, self.selected_language.upper(), MID_BOLD, WHITE, (444, 151), shadow=True)
-        pill(SCREEN, (744, 153, 142, 28), DIFF_INFO[self.difficulty]["label"],
+        self.widgets.pill(SCREEN, (744, 153, 142, 28), DIFF_INFO[self.difficulty]["label"],
              DIFF_INFO[self.difficulty]["color"], SMALL, INK)
 
         text(SCREEN, "OBJETIVO", SMALL, GOLD, (392, 216), shadow=True)
@@ -1469,7 +1284,7 @@ class OperationCapture:
         ]
         for i, (key, label) in enumerate(controls):
             y = 342 + i * 26
-            keycap(SCREEN, key, (448, y + 10), TINY, 104)
+            self.widgets.keycap(SCREEN, key, (448, y + 10), TINY, 104)
             text(SCREEN, label, TINY, WHITE, (514, y + 2))
 
         self.briefing_button = pygame.Rect(430, 592, 420, 58)
@@ -1479,7 +1294,7 @@ class OperationCapture:
         text(SCREEN, "INICIAR MISSÃO", BTN_FONT, WHITE,
              (self.briefing_button.centerx - 24, self.briefing_button.centery - (3 if hov else 0)),
              True, shadow=True)
-        keycap(SCREEN, "ENTER", (self.briefing_button.right - 62,
+        self.widgets.keycap(SCREEN, "ENTER", (self.briefing_button.right - 62,
                                   self.briefing_button.centery - (3 if hov else 0)), TINY, 54)
 
     def draw_pause(self):
@@ -1504,9 +1319,9 @@ class OperationCapture:
 
     def draw_learning(self):
         self.menu_backdrop()
-        back = back_button(SCREEN)
+        back = self.widgets.back_button(SCREEN)
         self.back_rect = back
-        draw_lang_badge(SCREEN, self.study_language, (258, 45), 46)
+        self.widgets.draw_lang_badge(SCREEN, self.study_language, (258, 45), 46)
         head = title_text(SCREEN, "APRENDER", MID_BOLD, WHITE, (390, 44), thick=2)
         text(SCREEN, f"›  {self.study_language}", MID_BOLD, CYAN, (head.right + 14, 26), shadow=True)
         panel(SCREEN, (28, 92, 1224, 610), (12, 22, 40, 240), 24, CYAN, 3)
