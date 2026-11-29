@@ -1,7 +1,7 @@
-QUICK LEARN - OPERACAO CAPTURA - EDICAO DE APRESENTACAO
-=======================================================
+# QUICK LEARN - OPERACAO CAPTURA - EDICAO DE APRESENTACAO
 
 COMO INICIAR NO WINDOWS
+
 1. Extraia todo o conteudo do ZIP para uma pasta.
 2. Tenha Python 3.12 ou mais recente (64 bits) instalado.
 3. Clique duas vezes em INICIAR_JOGO.bat.
@@ -25,6 +25,7 @@ C: trocar personagem na tela de resultado
 ENTER: confirmar ou voltar ao menu na tela de resultado
 
 O PACOTE CONTEM
+
 - Jogo em Python/Pygame
 - Sprites ilustrados: policial, ladrao, lutador e lutadora de Jiu-Jitsu,
   marombeiro, marombeira, analista de TI e religiosa
@@ -38,6 +39,7 @@ O PACOTE CONTEM
 - Relatorio final com acertos, precisao, desvios e colisoes
 
 REGRAS DE PONTUACAO
+
 - 7 perguntas normais: 10 pontos por acerto (maximo 70).
 - Perguntas especiais 3, 6 e 9: 1 bonus por acerto, sem pontos.
 - Meta de captura: 50 pontos.
