@@ -19,7 +19,6 @@ Controles:
 
 import math
 import random
-import re
 import sys
 import webbrowser
 import pygame
@@ -47,6 +46,7 @@ from .visual_config import (
 )
 from .characters import CharacterRenderer, draw_item
 from .effects import Effects
+from .code_view import draw_code_window
 
 pygame.init()
 
@@ -463,62 +463,6 @@ def back_button(surface, pos=(28, 26)):
 
 # ---------------------------------------------------------------- Efeitos (particulas, tremor, textos flutuantes)
 FX = Effects(MID_BOLD)
-
-
-# ---------------------------------------------------------------- Realce de sintaxe
-KEYWORDS = {
-    "Python": {"def", "return", "if", "elif", "else", "for", "while", "in", "import", "from", "try", "except", "finally", "True", "False", "None",
-               "and", "or", "not", "class", "break", "continue", "pass", "with", "as", "raise"},
-    "Java": {"int", "double", "String", "boolean", "static", "void", "if", "else", "for", "while", "return", "class", "public", "private", "new",
-             "true", "false", "try", "catch", "finally", "System", "char", "long"},
-    "C#": {"int", "double", "string", "bool", "static", "void", "if", "else", "for", "while", "return", "class", "public", "private", "new",
-           "true", "false", "try", "catch", "finally", "Console", "var", "foreach", "in"},
-    "SQL": {"SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "DELETE", "JOIN", "INNER", "ON", "AND", "OR", "ORDER", "BY",
-            "GROUP", "SET", "CREATE", "TABLE", "AS", "NOT", "NULL", "LEFT", "RIGHT"},
-    "API": {"GET", "POST", "PUT", "DELETE", "OK", "Created", "Not", "Found", "Bad", "Request", "Unauthorized", "Server", "Error", "true", "false"},
-}
-TOKEN_RE = re.compile(r"""(?P<comment>\#.*|//.*|--.*)|(?P<string>"[^"]*"|'[^']*')|(?P<number>\b\d+(?:\.\d+)?\b)|(?P<word>[A-Za-z_]\w*)|(?P<other>.)""")
-SYN = {"keyword": (255, 133, 160), "string": (166, 226, 140), "number": (255, 200, 120), "comment": (110, 133, 160),
-       "func": (122, 200, 255), "plain": (222, 232, 244), "punct": (150, 168, 192)}
-
-
-def draw_code_line(surface, line, lang, pos, font=None):
-    font = font or CODE_FONT
-    x, y = pos
-    kws = KEYWORDS.get(lang, set())
-    upper_kw = {k.upper() for k in kws} if lang == "SQL" else None
-    for m in TOKEN_RE.finditer(line):
-        kind, tok = m.lastgroup, m.group()
-        color = SYN["plain"]
-        if kind == "comment":
-            color = SYN["comment"]
-        elif kind == "string":
-            color = SYN["string"]
-        elif kind == "number":
-            color = SYN["number"]
-        elif kind == "word":
-            if (tok.upper() in upper_kw) if upper_kw else (tok in kws):
-                color = SYN["keyword"]
-            elif line[m.end():m.end() + 1] == "(":
-                color = SYN["func"]
-        elif kind == "other" and tok in "{}[]();:,=<>+-*/%.":
-            color = SYN["punct"]
-        img = font.render(tok, True, color)
-        surface.blit(img, (x, y))
-        x += img.get_width()
-
-
-def draw_code_window(surface, rect, code, lang, filename, max_lines=8):
-    rect = pygame.Rect(rect)
-    panel(surface, rect, (9, 16, 29, 250), 12, (58, 80, 108), 1, shadow=True, sheen=False)
-    pygame.draw.rect(surface, (20, 31, 50), (rect.x + 1, rect.y + 1, rect.w - 2, 28), border_top_left_radius=11, border_top_right_radius=11)
-    for i, col in enumerate(((255, 96, 92), (255, 189, 68), (0, 202, 78))):
-        pygame.draw.circle(surface, col, (rect.x + 20 + i * 20, rect.y + 15), 6)
-    text(surface, filename, TINY, MUTED, (rect.centerx, rect.y + 15), True)
-    lh = CODE_FONT.get_linesize() + 1
-    for i, line in enumerate(code.splitlines()[:max_lines]):
-        text(surface, f"{i + 1}", TINY, (70, 92, 120), (rect.x + 14, rect.y + 41 + i * lh + 2))
-        draw_code_line(surface, line, lang, (rect.x + 44, rect.y + 38 + i * lh))
 
 
 # ---------------------------------------------------------------- Personagens
@@ -1217,6 +1161,7 @@ class OperationCapture:
         index = max(0, min(index, len(lessons) - 1))
         topic, description, sample, note, url = lessons[index]
         accent = LANG_STYLE[language][0]
+        
         # lista de modulos
         n = len(lessons)
         step = min(62, (rect.h - 4) // max(1, n))
@@ -1226,6 +1171,7 @@ class OperationCapture:
             module_font = TINY if n > 8 or len(lesson[0]) > 20 else SMALL
             button(SCREEN, r, lesson[0], lighten(accent, .25), self_selected(index, i), module_font, number=i + 1)
             module_rects.append((r, i))
+        
         # conteudo
         cx = rect.x + 270
         cw = rect.w - 270
@@ -1241,12 +1187,13 @@ class OperationCapture:
         lh = CODE_FONT.get_linesize() + 1
         code_h = 44 + len(lines) * lh
         code_rect = pygame.Rect(cx + 24, y + 8, cw - 48, code_h)
-        draw_code_window(SCREEN, code_rect, sample, language, f"exemplo.{LANG_STYLE[language][3]}", 8)
+        draw_code_window(SCREEN, code_rect, sample, language, f"exemplo.{LANG_STYLE[language][3]}", code_font=CODE_FONT, label_font=TINY)
         y = code_rect.bottom + 16
         draw_icon(SCREEN, "bulb", (cx + 38, y + 14), 26, GOLD)
         for line in wrap_lines(note, SMALL, cw - 100)[:3]:
             text(SCREEN, line, SMALL, (255, 224, 150), (cx + 62, y))
             y += 24
+        
         # rodape
         fy = rect.bottom - 40
         text(SCREEN, f"MÓDULO {index + 1} DE {n}", TINY, MUTED, (cx + 24, fy + 4))
