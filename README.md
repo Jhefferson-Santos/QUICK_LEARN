@@ -1,11 +1,15 @@
 # QUICK LEARN - OPERACAO CAPTURA - EDICAO DE APRESENTACAO
 
-COMO INICIAR NO WINDOWS
+## Como iniciar
 
-1. Extraia todo o conteudo do ZIP para uma pasta.
-2. Tenha Python 3.12 ou mais recente (64 bits) instalado.
-3. Clique duas vezes em INICIAR_JOGO.bat.
-4. O iniciador instala o Pygame, se necessario, e abre o jogo.
+Clone o repositório ou rode `git pull` se já tiver uma cópia. Depois, use o lançador do seu sistema.
+
+- **Windows**. Dê um duplo clique em `INICIAR_JOGO.bat`.
+- **Linux ou macOS**. Rode `./INICIAR_JOGO.sh` na pasta do repositório.
+
+Na primeira execução, tenha acesso à internet para os downloads. O lançador reutiliza o uv se ele já estiver instalado. Caso contrário, baixa o instalador oficial e instala o uv na pasta do usuário. O uv obtém o Python 3.13 se necessário, prepara `.venv` com as versões do `uv.lock` e abre o jogo. As próximas execuções reaproveitam esse ambiente.
+
+Se já usa o uv, você também pode abrir o jogo com `uv run --locked quick-learn`.
 
 CONTROLES
 ESPACO ou SETA PARA CIMA: pular
@@ -46,7 +50,7 @@ REGRAS DE PONTUACAO
 - Uma consulta consome 1 bonus e nunca desconta pontos.
 
 IMPORTANTE
-Mantenha a pasta assets ao lado do arquivo operacao_captura.py.
+Os sprites ficam em `src/quick_learn/assets`.
 O jogo usa sprites ilustrados com animacao procedural de corrida, salto,
 impacto, celebracao e golpes exclusivos por personagem.
 

@@ -2,77 +2,47 @@
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1
 
-finalizar() {
-    echo
-    read -n 1 -s -r -p "Pressione qualquer tecla para fechar."
-    echo
-    exit "$1"
+falhar() {
+    printf 'Erro: %s\n' "$1" >&2
+    exit "${2:-1}"
 }
 
-erro() {
-    echo
-    echo "ERRO: $1"
-    echo
-    echo "----- Diagnostico -----"
-    command -v python3
-    python3 --version 2>/dev/null
-    echo "-----------------------"
+instalar_uv() (
+    instalador=$(mktemp "${TMPDIR:-/tmp}/quick-learn-uv.XXXXXX") || exit 1
+    trap 'rm -f -- "$instalador"' EXIT
+    url='https://astral.sh/uv/install.sh'
 
-    finalizar 1
-}
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --output "$instalador" "$url" || exit "$?"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -O "$instalador" "$url" || exit "$?"
+    else
+        falhar 'Instale curl ou wget para que o iniciador possa baixar o uv.'
+    fi
 
-echo "=============================================="
-echo "       OPERACAO CAPTURA - MODERNO 2D"
-echo "=============================================="
-echo
+    UV_UNMANAGED_INSTALL="$1" sh "$instalador"
+)
 
-# Procurar Python
-PY_CMD=""
-
-for cmd in python3.13 python3.12 python3 python; do
-    if command -v "$cmd" >/dev/null 2>&1; then
-        if "$cmd" -c 'import sys; sys.exit(sys.version_info < (3, 12))' >/dev/null 2>&1; then
-            PY_CMD="$cmd"
+uv_dir="${XDG_DATA_HOME:-$HOME/.local/share}/quick-learn/bin"
+uv_bin=$(command -v uv)
+if [[ -z "$uv_bin" ]]; then
+    for candidato in "$uv_dir/uv" "${XDG_BIN_HOME:-$HOME/.local/bin}/uv"; do
+        if [[ -x "$candidato" ]]; then
+            uv_bin="$candidato"
             break
         fi
-    fi
-done
-
-if [ -z "$PY_CMD" ]; then
-    erro "Python 3.12 ou mais recente nao encontrado."
+    done
 fi
 
-echo "[1/3] Python encontrado."
-"$PY_CMD" --version
-
-# Criar ambiente virtual
-if [ ! -x ".venv/bin/python" ]; then
-    echo "Criando ambiente virtual..."
-
-    "$PY_CMD" -m venv .venv || \
-        erro "Nao foi possivel criar o ambiente virtual."
+if [[ -z "$uv_bin" ]]; then
+    printf '%s\n' 'Instalando o uv para o usuário atual...'
+    instalar_uv "$uv_dir" || falhar 'Não foi possível instalar o uv. Confira sua conexão com a internet.' "$?"
+    uv_bin="$uv_dir/uv"
+    [[ -x "$uv_bin" ]] || falhar 'O executável do uv não foi encontrado após a instalação.'
 fi
 
-PY_CMD="./.venv/bin/python"
+printf '%s\n' 'Preparando o Python e as dependências do Quick Learn...'
+"$uv_bin" sync --locked --inexact || falhar 'Não foi possível preparar o ambiente do Quick Learn.' "$?"
 
-# Verificar Pygame
-if ! "$PY_CMD" -c "import pygame" >/dev/null 2>&1; then
-    echo "[2/3] Pygame nao encontrado. Instalando..."
-
-    "$PY_CMD" -m pip install pygame==2.6.1 || \
-        erro "Nao foi possivel instalar o Pygame."
-else
-    echo "[2/3] Pygame encontrado."
-fi
-
-# Executar jogo
-echo "[3/3] Iniciando o jogo..."
-echo
-
-"$PY_CMD" operacao_captura.py || \
-    erro "O jogo encontrou um problema durante a execucao."
-
-echo
-echo "O jogo foi encerrado normalmente."
-
-finalizar 0
+printf '%s\n' 'Iniciando o Quick Learn...'
+"$uv_bin" run --no-sync quick-learn || falhar 'O Quick Learn terminou com erro.' "$?"

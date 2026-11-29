@@ -1,0 +1,2 @@
+/INICIAR_JOGO.sh text eol=lf
+/INICIAR_JOGO.bat text eol=crlf
