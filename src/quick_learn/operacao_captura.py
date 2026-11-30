@@ -19,11 +19,13 @@ from .game_config import (
     OBSTACLE_SPAWN_FRAMES,
     OBSTACLES_BY_LEVEL,
     PLAYER_LABELS,
+    RUNNER_PLAYER_X,
     RUNNER_SEGMENT_MS,
 )
 from .lesson_view import LessonView
 from .match_stats import CAPTURE_GOAL, MatchStats
 from .questions import build_match_questions
+from .runner_collision import obstacle_contact
 from .scene import GROUND_Y
 from .sprites import load_run_cycles, load_sprites
 from .study_content import STUDY
@@ -201,8 +203,8 @@ class OperationCapture:
             self.jump_v = 18
             self.stats.jumps += 1
             self.sound.play("jump")
-            self.effects.dust(175 + 40, GROUND_Y, 5)
-            self.effects.ring(175 + 44, GROUND_Y - 4, (255, 255, 255), 46, 16)
+            self.effects.dust(RUNNER_PLAYER_X + 40, GROUND_Y, 5)
+            self.effects.ring(RUNNER_PLAYER_X + 44, GROUND_Y - 4, (255, 255, 255), 46, 16)
 
     def begin_runner(self):
         """Inicia um trecho jogável longo o bastante para os obstáculos chegarem."""
@@ -314,14 +316,14 @@ class OperationCapture:
         if self.state == "runner":
             self.runner_scroll += self.speed
             self.speed = min(self.speed + 0.0015, 13.0)
-            was_air = self.jump_y > 0
+            previous_jump = self.jump_y
             if self.jump_y > 0 or self.jump_v > 0:
                 self.jump_y += self.jump_v
                 self.jump_v -= 0.85
                 if self.jump_y <= 0:
                     self.jump_y = 0
                     self.jump_v = 0
-            if was_air and self.jump_y == 0:
+            if previous_jump > 0 and self.jump_y == 0:
                 self.land_squash = 0.82
                 self.effects.dust(215, GROUND_Y, 6)
             if self.jump_y == 0 and self.tick % 5 == 0:
@@ -332,26 +334,22 @@ class OperationCapture:
                 self.spawn_timer = 0
                 kind = random.choice(OBSTACLES_BY_LEVEL[self.difficulty])
                 self.obstacles.append([kind, W + 40])
-            for obstacle in self.obstacles:
-                obstacle[1] -= self.speed
-            self.obstacles = [o for o in self.obstacles if o[1] > -150]
-            # Colisao arcade: pular evita os obstaculos baixos; muro exige passar pelo checkpoint.
+            speed = self.speed
             for obstacle in self.obstacles[:]:
-                ox = obstacle[1]
-                if 175 < ox < 235:
-                    safe_jump = self.jump_y > 62
-                    if obstacle[0] == "MURO":
-                        safe_jump = self.jump_y > 105
-                    if not safe_jump:
-                        self.stats.record_collision()
-                        self.on_hit()
-                        self.obstacles.remove(obstacle)
-                        if self.stats.lives <= 0:
-                            self.end_by_lives()
-                        break
-                    else:
-                        self.stats.obstacles_avoided += 1
-                        self.obstacles.remove(obstacle)
+                kind, x = obstacle
+                obstacle[1] -= speed
+                contact = obstacle_contact(kind, x, speed, previous_jump, self.jump_y)
+                if contact == "hit":
+                    self.obstacles.remove(obstacle)
+                    self.stats.record_collision()
+                    self.on_hit()
+                    if self.stats.lives <= 0:
+                        self.end_by_lives()
+                        return
+                elif contact == "clear":
+                    self.obstacles.remove(obstacle)
+                    self.stats.obstacles_avoided += 1
+            self.obstacles = [o for o in self.obstacles if o[1] > -150]
             if hasattr(self, "runner_checkpoint") and pygame.time.get_ticks() >= self.runner_checkpoint:
                 del self.runner_checkpoint
                 self.prepare_question()

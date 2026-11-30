@@ -19,7 +19,15 @@ from .drawing import (
     title_text,
     wrap_lines,
 )
-from .game_config import DIFF_INFO, LANG_STYLE, LANGUAGES, MAP_LABEL
+from .game_config import (
+    DIFF_INFO,
+    LANG_STYLE,
+    LANGUAGES,
+    MAP_LABEL,
+    RUNNER_PLAYER_FOOT_X,
+    RUNNER_PLAYER_SCALE,
+    RUNNER_PLAYER_X,
+)
 from .match_stats import CAPTURE_GOAL, MAX_SCORE
 from .scene import GROUND_Y, draw_bg, draw_obstacle
 from .study_content import STUDY
@@ -123,13 +131,15 @@ def draw_runner(game, characters=True, ui=True, track=True):
     for kind, x in game.obstacles:
         draw_obstacle(screen, kind, x, GROUND_Y, game.tick)
     in_air = game.jump_y > 0
-    game.characters.draw_person(screen, 175, GROUND_Y, "police", game.tick, game.jump_y, 1.05,
-                game.selected_player, vy=game.jump_v if in_air else 0.0,
-                squash=game.land_squash, flash=game.hit_flash, running=running)
+    game.characters.draw_person(
+        screen, RUNNER_PLAYER_X, GROUND_Y, "police", game.tick, game.jump_y, RUNNER_PLAYER_SCALE,
+        game.selected_player, vy=game.jump_v if in_air else 0.0,
+        squash=game.land_squash, flash=game.hit_flash, running=running,
+    )
     tx = _thief_x(game)
     game.characters.draw_person(screen, tx, GROUND_Y, "thief", game.tick + 9, 0, .95, running=running)
     if ui:
-        game.widgets.draw_name_tag(screen, 175 + int(42 * 1.05), GROUND_Y + 22, game.player_label(), CYAN)
+        game.widgets.draw_name_tag(screen, int(RUNNER_PLAYER_FOOT_X), GROUND_Y + 22, game.player_label(), CYAN)
         game.widgets.draw_name_tag(screen, int(tx + 42 * .95), GROUND_Y + 22, "LADRÃO", RED)
 
 
