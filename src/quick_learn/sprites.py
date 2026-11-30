@@ -14,7 +14,7 @@ def load_sprite(filename):
 
 def load_sprites():
     return {
-        "police": load_sprite("policial.png"),
+        "police": load_sprite("policial_corrida.png"),
         "police_victory": load_sprite("policial_vitoria.png"),
         "thief": load_sprite("ladrao.png"),
         "JIU-JITSU-F": load_sprite("jiu_jitsu_feminina.png"),

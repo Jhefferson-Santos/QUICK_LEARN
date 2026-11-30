@@ -12,15 +12,18 @@ from .visual_config import CYAN, GOLD, GREEN, INK, MUTED, OUTLINE, RED, W, WHITE
 from .widgets import draw_icon, fit_font, mouse_pos
 
 
+HOME_POLICE_X = 80
+
+
 def _draw_backdrop(game):
     screen = game.display.screen
     draw_bg(screen, "Dificil", game.tick * 1.6, game.tick)
     dim(screen, 70)
 
 
-def _draw_chasers(game):
+def _draw_chasers(game, *, police_x=24):
     screen = game.display.screen
-    game.characters.draw_person(screen, 24, GROUND_Y + 6, "police", game.tick, 0, 1.25)
+    game.characters.draw_person(screen, police_x, GROUND_Y + 6, "police", game.tick, 0, 1.25)
     game.characters.draw_person(screen, 1060, GROUND_Y + 6, "thief", game.tick + 7, 0, 1.25)
 
 
@@ -28,7 +31,7 @@ def draw_home(game):
     screen = game.display.screen
     fonts = game.fonts
     _draw_backdrop(game)
-    _draw_chasers(game)
+    _draw_chasers(game, police_x=HOME_POLICE_X)
     panel(screen, (190, 34, 900, 214), (10, 20, 38, 222), 30, CYAN, 3)
     draw_glow(screen, (640, 110), 200, CYAN, .5)
     title_text(screen, "QUICK LEARN", fonts.giant, WHITE, (640, 108), thick=4)
