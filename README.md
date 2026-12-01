@@ -10,6 +10,12 @@ Na Operação Captura, o personagem escolhido persegue um ladrão pela cidade e 
 O modo **Aprender** oferece lições curtas com explicações, exemplos e referências. O modo **Testar conhecimento** alterna perguntas e corrida.
 O jogo tem cinco trilhas (Python, Java, C#, API e SQL), 12 lições por trilha, três dificuldades e sete personagens jogáveis.
 
+## Para o professor
+
+O jogo está nos 2 executáveis (Win e Linux + Mac) na pasta `dist`. Na apresentação o pessoal comentou comigo que tivemos alguns problemas com a minha voz e com o jogo travando também. Rodando na máquina da para validar que o jogo roda normalmente, os sons e música estão incluídos e as questões separadas por nível de dificuldade.
+
+Bom ficamos a disposição no caso de dúvidas.
+
 ## Como instalar e rodar
 
 1. Clone o repositório com Git ou baixe e extraia o código-fonte. Se já tiver uma cópia, use `git pull` na pasta do projeto.
@@ -39,29 +45,29 @@ uv run --locked --with pyinstaller==6.22.3 python -m PyInstaller quick-learn.spe
 
 ## Controles
 
-| Tecla ou entrada | Ação |
-| --- | --- |
-| `1` ou `2` no menu inicial | Abrir **Testar conhecimento** ou **Aprender**, respectivamente |
-| `1` a `5` na seleção de trilha | Escolher Python, Java, C#, API ou SQL |
-| `1` a `3` na seleção de dificuldade | Escolher Fácil, Médio ou Difícil |
-| `1` a `7` na seleção de personagem | Escolher o personagem e abrir o briefing |
-| `Enter` no briefing | Iniciar a missão |
-| `1`, `2`, `3` ou clique na alternativa | Responder à pergunta |
-| `Espaço` ou `↑` na corrida | Pular obstáculos |
-| `L` durante a corrida ou pergunta | Abrir a biblioteca por 20 segundos, ao custo de um bônus |
-| `←` e `→` nas lições | Navegar entre as lições |
-| `1` a `5` na biblioteca durante a partida | Trocar a trilha de consulta |
-| `W` em uma lição | Abrir a referência da lição no navegador |
-| `P` durante a partida | Pausar ou retomar |
-| `Enter`, `Espaço` ou `Esc` na pausa | Retomar a partida |
-| `M` | Ligar ou desligar a música e os efeitos sonoros |
-| `F2` | Alternar o modo de movimento reduzido |
-| `F11` | Alternar entre janela e tela cheia |
-| `Esc` | Voltar uma tela, fechar a biblioteca ou sair do jogo a partir da tela inicial |
-| `R` na tela de resultado | Jogar novamente |
-| `C` na tela de resultado | Trocar de personagem |
-| `Enter` na tela de resultado | Voltar ao menu |
-| Clique nos botões e itens das telas | Selecionar opções, abrir lições e confirmar ações |
+| Tecla ou entrada                          | Ação                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| `1` ou `2` no menu inicial                | Abrir **Testar conhecimento** ou **Aprender**, respectivamente                |
+| `1` a `5` na seleção de trilha            | Escolher Python, Java, C#, API ou SQL                                         |
+| `1` a `3` na seleção de dificuldade       | Escolher Fácil, Médio ou Difícil                                              |
+| `1` a `7` na seleção de personagem        | Escolher o personagem e abrir o briefing                                      |
+| `Enter` no briefing                       | Iniciar a missão                                                              |
+| `1`, `2`, `3` ou clique na alternativa    | Responder à pergunta                                                          |
+| `Espaço` ou `↑` na corrida                | Pular obstáculos                                                              |
+| `L` durante a corrida ou pergunta         | Abrir a biblioteca por 20 segundos, ao custo de um bônus                      |
+| `←` e `→` nas lições                      | Navegar entre as lições                                                       |
+| `1` a `5` na biblioteca durante a partida | Trocar a trilha de consulta                                                   |
+| `W` em uma lição                          | Abrir a referência da lição no navegador                                      |
+| `P` durante a partida                     | Pausar ou retomar                                                             |
+| `Enter`, `Espaço` ou `Esc` na pausa       | Retomar a partida                                                             |
+| `M`                                       | Ligar ou desligar a música e os efeitos sonoros                               |
+| `F2`                                      | Alternar o modo de movimento reduzido                                         |
+| `F11`                                     | Alternar entre janela e tela cheia                                            |
+| `Esc`                                     | Voltar uma tela, fechar a biblioteca ou sair do jogo a partir da tela inicial |
+| `R` na tela de resultado                  | Jogar novamente                                                               |
+| `C` na tela de resultado                  | Trocar de personagem                                                          |
+| `Enter` na tela de resultado              | Voltar ao menu                                                                |
+| Clique nos botões e itens das telas       | Selecionar opções, abrir lições e confirmar ações                             |
 
 ## Regras da partida
 
@@ -75,26 +81,26 @@ uv run --locked --with pyinstaller==6.22.3 python -m PyInstaller quick-learn.spe
 
 ## Equipe e contribuições
 
-| Integrante | RA | Contribuição |
-| --- | --- | --- |
-| Kessia de Fatima Araujo Brito | 823119109 | Definição de fluxo do usuário |
-| Gustavo Moreira Amadeu | 824142285 | Definição de fluxo do usuário |
-| Jhefferson Vergara Santos | 823148248 | Desenvolvimento |
-| Marcelo Amaral de Souza | 824144947 | Idealização inicial e Desenvolvimento |
-| Julia Noveline Britto | 82415295 | Identidade visual e Desenvolvimento |
-| Samara Kevia Batista Gomes | 824154681 | Identidade visual |
+| Integrante                    | RA        | Contribuição                          |
+| ----------------------------- | --------- | ------------------------------------- |
+| Kessia de Fatima Araujo Brito | 823119109 | Definição de fluxo do usuário         |
+| Gustavo Moreira Amadeu        | 824142285 | Definição de fluxo do usuário         |
+| Jhefferson Vergara Santos     | 823148248 | Desenvolvimento                       |
+| Marcelo Amaral de Souza       | 824144947 | Idealização inicial e Desenvolvimento |
+| Julia Noveline Britto         | 82415295  | Identidade visual e Desenvolvimento   |
+| Samara Kevia Batista Gomes    | 824154681 | Identidade visual                     |
 
 ## Tecnologia e estrutura
 
 O jogo usa **Python 3.13** e **Pygame 2.6.1** para janela, eventos, desenho e áudio. O pacote fica em [src/quick_learn](src/quick_learn). As dependências são declaradas no [pyproject.toml](pyproject.toml) e fixadas no [uv.lock](uv.lock).
 
-| Arquivos | Responsabilidade |
-| --- | --- |
-| `operacao_captura.py`, `controls.py`, `display.py` | Laço principal, estados, teclado, mouse e janela |
-| `match_stats.py`, `runner_collision.py`, `challenges.py` | Pontuação, vidas, colisões e desafios especiais |
-| `menu_view.py`, `match_view.py`, `lesson_view.py` | Telas do menu, partida, resultado e lições |
+| Arquivos                                                               | Responsabilidade                                                  |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `operacao_captura.py`, `controls.py`, `display.py`                     | Laço principal, estados, teclado, mouse e janela                  |
+| `match_stats.py`, `runner_collision.py`, `challenges.py`               | Pontuação, vidas, colisões e desafios especiais                   |
+| `menu_view.py`, `match_view.py`, `lesson_view.py`                      | Telas do menu, partida, resultado e lições                        |
 | `questions.py`, `question_bank/`, `study_content.py`, `game_config.py` | Sorteio, bancos por dificuldade, material didático e configuração |
-| `scene.py`, `characters.py`, `effects.py`, `audio.py` | Cenários, animações e efeitos visuais e sonoros |
+| `scene.py`, `characters.py`, `effects.py`, `audio.py`                  | Cenários, animações e efeitos visuais e sonoros                   |
 
 ## Créditos
 
@@ -104,29 +110,29 @@ O jogo usa **Python 3.13** e **Pygame 2.6.1** para janela, eventos, desenho e á
 - **Tipografia** · A interface e os exemplos usam fontes do sistema selecionadas pelo Pygame em [widgets.py](src/quick_learn/widgets.py). O Pygame fornece a fonte padrão quando as opções do sistema estão indisponíveis.
 - **Ilustrações** · A equipe definiu a direção visual e criou os sprites para o jogo usando o ChatGPT. As seis primeiras ilustrações da tabela foram inspiradas nos integrantes. O policial e o ladrão são personagens fictícios criados com a mesma ferramenta.
 
-| Ilustração | Arquivo |
-| --- | --- |
-| Analista de TI | [analista_ti_final_alianca.png](src/quick_learn/assets/analista_ti_final_alianca.png) |
-| Lutadora de Jiu-Jitsu | [jiu_jitsu_feminina.png](src/quick_learn/assets/jiu_jitsu_feminina.png) |
-| Lutador de Jiu-Jitsu | [jiu_jitsu_masculino_final.png](src/quick_learn/assets/jiu_jitsu_masculino_final.png) |
-| Marombeira | [marombeira.png](src/quick_learn/assets/marombeira.png) |
-| Marombeiro | [marombeiro_novo.png](src/quick_learn/assets/marombeiro_novo.png) |
-| Religiosa | [religiosa_jovem.png](src/quick_learn/assets/religiosa_jovem.png) |
-| Policial | [policial.png](src/quick_learn/assets/policial.png), [policial_corrida.png](src/quick_learn/assets/policial_corrida.png), [policial_vitoria.png](src/quick_learn/assets/policial_vitoria.png) |
-| Ladrão | [ladrao.png](src/quick_learn/assets/ladrao.png) |
+| Ilustração            | Arquivo                                                                                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Analista de TI        | [analista_ti_final_alianca.png](src/quick_learn/assets/analista_ti_final_alianca.png)                                                                                                         |
+| Lutadora de Jiu-Jitsu | [jiu_jitsu_feminina.png](src/quick_learn/assets/jiu_jitsu_feminina.png)                                                                                                                       |
+| Lutador de Jiu-Jitsu  | [jiu_jitsu_masculino_final.png](src/quick_learn/assets/jiu_jitsu_masculino_final.png)                                                                                                         |
+| Marombeira            | [marombeira.png](src/quick_learn/assets/marombeira.png)                                                                                                                                       |
+| Marombeiro            | [marombeiro_novo.png](src/quick_learn/assets/marombeiro_novo.png)                                                                                                                             |
+| Religiosa             | [religiosa_jovem.png](src/quick_learn/assets/religiosa_jovem.png)                                                                                                                             |
+| Policial              | [policial.png](src/quick_learn/assets/policial.png), [policial_corrida.png](src/quick_learn/assets/policial_corrida.png), [policial_vitoria.png](src/quick_learn/assets/policial_vitoria.png) |
+| Ladrão                | [ladrao.png](src/quick_learn/assets/ladrao.png)                                                                                                                                               |
 
 ## Declaração de uso de IA
 
-| Ferramenta | Uso | Arquivos |
-| --- | --- | --- |
-| ChatGPT (geração de imagens) | Criar as ilustrações dos personagens a partir da direção visual do grupo | Os PNGs listados em **Créditos**, na pasta `src/quick_learn/assets` |
-| ImageGen | Revisar a arte do policial e recuperar o contorno dos pés na pose de corrida | `src/quick_learn/assets/policial_corrida.png` |
-| Codex | Orientar e apoiar a modularização do jogo, separando o laço principal, as regras, a entrada, a interface e o conteúdo | Módulos Python de `src/quick_learn`, incluindo `operacao_captura.py`, `controls.py`, `display.py`, `match_stats.py`, `menu_view.py`, `match_view.py` e `lesson_view.py` |
-| Codex | Automatizar a preparação do ambiente e a execução do jogo | `INICIAR_JOGO.bat` e `INICIAR_JOGO.sh` |
-| Codex | Ampliar as perguntas das cinco trilhas e integrar o sorteio por dificuldade | `src/quick_learn/question_bank/`, `src/quick_learn/questions.py` e `src/quick_learn/operacao_captura.py` |
-| Codex | Compor e sintetizar a trilha instrumental e integrar sua reprodução ao controle de som | `src/quick_learn/assets/trilha_ambiente.ogg` e `src/quick_learn/audio.py` |
-| Codex | Ajudar a corrigir a transparência dos personagens, ajustar a posição do policial no menu e detectar colisões durante todo o salto | `src/quick_learn/assets/policial.png`, `src/quick_learn/assets/ladrao.png`, `menu_view.py`, `sprites.py`, `runner_collision.py`, `operacao_captura.py`, `game_config.py` e `match_view.py` |
-| Codex | Apoiar a organização da documentação e a elaboração dos slides | `README.md` e `apresentação/quick-learn.html` |
+| Ferramenta                   | Uso                                                                                                                               | Arquivos                                                                                                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ChatGPT (geração de imagens) | Criar as ilustrações dos personagens a partir da direção visual do grupo                                                          | Os PNGs listados em **Créditos**, na pasta `src/quick_learn/assets`                                                                                                                        |
+| ImageGen                     | Revisar a arte do policial e recuperar o contorno dos pés na pose de corrida                                                      | `src/quick_learn/assets/policial_corrida.png`                                                                                                                                              |
+| Codex                        | Orientar e apoiar a modularização do jogo, separando o laço principal, as regras, a entrada, a interface e o conteúdo             | Módulos Python de `src/quick_learn`, incluindo `operacao_captura.py`, `controls.py`, `display.py`, `match_stats.py`, `menu_view.py`, `match_view.py` e `lesson_view.py`                    |
+| Codex                        | Automatizar a preparação do ambiente e a execução do jogo                                                                         | `INICIAR_JOGO.bat` e `INICIAR_JOGO.sh`                                                                                                                                                     |
+| Codex                        | Ampliar as perguntas das cinco trilhas e integrar o sorteio por dificuldade                                                       | `src/quick_learn/question_bank/`, `src/quick_learn/questions.py` e `src/quick_learn/operacao_captura.py`                                                                                   |
+| Codex                        | Compor e sintetizar a trilha instrumental e integrar sua reprodução ao controle de som                                            | `src/quick_learn/assets/trilha_ambiente.ogg` e `src/quick_learn/audio.py`                                                                                                                  |
+| Codex                        | Ajudar a corrigir a transparência dos personagens, ajustar a posição do policial no menu e detectar colisões durante todo o salto | `src/quick_learn/assets/policial.png`, `src/quick_learn/assets/ladrao.png`, `menu_view.py`, `sprites.py`, `runner_collision.py`, `operacao_captura.py`, `game_config.py` e `match_view.py` |
+| Codex                        | Apoiar a organização da documentação e a elaboração dos slides                                                                    | `README.md` e `apresentação/quick-learn.html`                                                                                                                                              |
 
 ## Capturas de tela
 
