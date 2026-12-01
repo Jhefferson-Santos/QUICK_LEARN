@@ -176,8 +176,13 @@ def draw_question(game):
     else:
         text(screen, f"PERGUNTA {game.q_index + 1} DE 10   ·   DESAFIO DE PROGRAMAÇÃO", fonts.tiny, MUTED, (292, 197))
     wrap_w = 560 if special else 690
-    for i, line in enumerate(wrap_lines(question, fonts.bold, wrap_w)[:2]):
-        text(screen, line, fonts.bold, WHITE, (292, 226 + i * 34), shadow=True)
+    question_font = fonts.bold
+    lines = wrap_lines(question, question_font, wrap_w)
+    if len(lines) > 2:
+        question_font = fonts.question_compact
+        lines = wrap_lines(question, question_font, wrap_w)
+    for i, line in enumerate(lines[:2]):
+        text(screen, line, question_font, WHITE, (292, 226 + i * 34), shadow=True)
     if special:
         draw_glow(screen, (930, 262), 90, GOLD, .9)
         game.characters.draw_person(screen, 892, 322, "police", game.tick, 0, .8, game.selected_player)

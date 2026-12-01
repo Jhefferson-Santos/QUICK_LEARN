@@ -14,6 +14,7 @@ class GameFonts:
         self.small = make_font(17)
         self.tiny = make_font(14)
         self.bold = make_font(25, True)
+        self.question_compact = make_font(21, True)
         self.heading = make_font(32, True)
         self.button = make_font(22, True)
         self.title = make_font(52, True)

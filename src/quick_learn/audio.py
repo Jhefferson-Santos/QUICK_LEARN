@@ -1,9 +1,16 @@
 import math
 from array import array
+from pathlib import Path
+
 import pygame
 
+
+MUSIC_PATH = Path(__file__).with_name("assets") / "trilha_ambiente.ogg"
+MUSIC_VOLUME = 0.12
+
+
 class SoundBank:
-    """Efeitos sonoros sintetizados, sem depender de arquivos externos."""
+    """Gerencia a trilha de fundo e os efeitos sonoros sintetizados."""
 
     def __init__(self):
         self.enabled = True
@@ -26,6 +33,17 @@ class SoundBank:
             self.available = True
         except pygame.error:
             self.enabled = False
+        self.music_available = self.available and self._start_music()
+
+    @staticmethod
+    def _start_music():
+        try:
+            pygame.mixer.music.load(str(MUSIC_PATH))
+            pygame.mixer.music.set_volume(MUSIC_VOLUME)
+            pygame.mixer.music.play(loops=-1)
+        except (pygame.error, OSError):
+            return False
+        return True
 
     @staticmethod
     def _make(pattern):
@@ -46,8 +64,15 @@ class SoundBank:
             self.sounds[name].play()
 
     def toggle(self):
-        self.enabled = not self.enabled if self.available else False
-        if self.available and not self.enabled:
+        if not self.available:
+            return False
+        self.enabled = not self.enabled
+        if not self.enabled:
             pygame.mixer.stop()
+        if self.music_available:
+            if self.enabled:
+                pygame.mixer.music.unpause()
+            else:
+                pygame.mixer.music.pause()
         return self.enabled
 

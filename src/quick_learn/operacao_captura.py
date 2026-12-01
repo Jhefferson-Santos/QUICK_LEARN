@@ -124,7 +124,7 @@ class OperationCapture:
         self.pending_difficulty = difficulty
         self.selected_language = language or self.selected_language
         self.questions, self.previous_question_order = build_match_questions(
-            self.selected_language, self.previous_question_order,
+            self.selected_language, difficulty, self.previous_question_order,
         )
         self.stats = MatchStats()
         self.score_disp = 0.0
