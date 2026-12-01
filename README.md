@@ -25,6 +25,18 @@ Se você já usa o uv, pode rodar diretamente a partir da pasta do repositório.
 uv run --locked quick-learn
 ```
 
+### Executáveis
+
+Abra `QuickLearn.exe` no Windows ou execute `./QuickLearn` no Linux. Se necessário, dê permissão de execução com `chmod +x QuickLearn`. Cada arquivo inclui o jogo, o Python, o Pygame, os sprites e a trilha sonora.
+
+Os executáveis gerados para esta entrega são x86-64. O binário Linux requer glibc 2.38 ou posterior.
+
+Para gerar os executáveis a partir do código, use o comando abaixo em cada sistema de destino. O PyInstaller grava o arquivo em `dist/`.
+
+```sh
+uv run --locked --with pyinstaller==6.22.3 python -m PyInstaller quick-learn.spec
+```
+
 ## Controles
 
 | Tecla ou entrada | Ação |
@@ -42,7 +54,7 @@ uv run --locked quick-learn
 | `W` em uma lição | Abrir a referência da lição no navegador |
 | `P` durante a partida | Pausar ou retomar |
 | `Enter`, `Espaço` ou `Esc` na pausa | Retomar a partida |
-| `M` | Ligar ou desligar os efeitos sonoros |
+| `M` | Ligar ou desligar a música e os efeitos sonoros |
 | `F2` | Alternar o modo de movimento reduzido |
 | `F11` | Alternar entre janela e tela cheia |
 | `Esc` | Voltar uma tela, fechar a biblioteca ou sair do jogo a partir da tela inicial |
@@ -57,7 +69,9 @@ uv run --locked quick-learn
 - Cada acerto nas **sete perguntas normais** vale **10 pontos**. A pontuação máxima é **70**.
 - As perguntas especiais dos checkpoints **3, 6 e 9** dão **1 bônus** por acerto e **0 pontos**. Cada consulta à biblioteca consome um bônus e mantém a pontuação.
 - Para **capturar o ladrão**, conclua a partida com **50 pontos ou mais** e pelo menos **1 vida**. Se as vidas acabarem ou se a pontuação final ficar abaixo de 50, o ladrão escapa.
-- A dificuldade altera a velocidade inicial, o intervalo e os tipos de obstáculos. O resultado mostra a pontuação, os acertos, a precisão, os desvios e as colisões.
+- A dificuldade define o banco de perguntas, a velocidade inicial, o intervalo e os tipos de obstáculos. Cada trilha tem 12 perguntas por nível e cada partida sorteia 10 do nível escolhido.
+- O nível **Fácil** revisa fundamentos. O **Médio** traz interpretação de trechos curtos e situações práticas. O **Difícil** combina conceitos e pede análise de código ou diagnóstico de cenários.
+- O resultado mostra a pontuação, os acertos, a precisão, os desvios e as colisões.
 
 ## Equipe e contribuições
 
@@ -79,13 +93,14 @@ O jogo usa **Python 3.13** e **Pygame 2.6.1** para janela, eventos, desenho e á
 | `operacao_captura.py`, `controls.py`, `display.py` | Laço principal, estados, teclado, mouse e janela |
 | `match_stats.py`, `runner_collision.py`, `challenges.py` | Pontuação, vidas, colisões e desafios especiais |
 | `menu_view.py`, `match_view.py`, `lesson_view.py` | Telas do menu, partida, resultado e lições |
-| `questions.py`, `study_content.py`, `game_config.py` | Perguntas, material didático e configuração |
+| `questions.py`, `question_bank/`, `study_content.py`, `game_config.py` | Sorteio, bancos por dificuldade, material didático e configuração |
 | `scene.py`, `characters.py`, `effects.py`, `audio.py` | Cenários, animações e efeitos visuais e sonoros |
 
 ## Créditos
 
 - **Conteúdo didático, identidade visual e elementos do jogo** · Equipe Quick Learn, com o apoio de IA descrito abaixo. As referências usadas nas lições e no projeto estão em [Fontes e referências](FONTES_E_REFERENCIAS.md).
-- **Cenários, obstáculos e efeitos** · Desenhados pelo código do jogo em [scene.py](src/quick_learn/scene.py) e [effects.py](src/quick_learn/effects.py). Os efeitos sonoros são sintetizados em [audio.py](src/quick_learn/audio.py). A versão atual oferece efeitos para as ações e os desfechos. A trilha de fundo em loop prevista na A3 está pendente.
+- **Cenários, obstáculos e efeitos visuais** · Desenhados pelo código do jogo. [scene.py](src/quick_learn/scene.py), [effects.py](src/quick_learn/effects.py)
+- **Música e efeitos sonoros** · A trilha de perseguição foi sintetizada com o Codex para o Quick Learn. Ela toca em volume baixo e em loop, com um baixo pulsante e percussão leve. O jogo sintetiza os efeitos sonoros para as ações e os desfechos. [trilha_ambiente.ogg](src/quick_learn/assets/trilha_ambiente.ogg), [audio.py](src/quick_learn/audio.py)
 - **Tipografia** · A interface e os exemplos usam fontes do sistema selecionadas pelo Pygame em [widgets.py](src/quick_learn/widgets.py). O Pygame fornece a fonte padrão quando as opções do sistema estão indisponíveis.
 - **Ilustrações** · A equipe definiu a direção visual e criou os sprites para o jogo usando o ChatGPT. As seis primeiras ilustrações da tabela foram inspiradas nos integrantes. O policial e o ladrão são personagens fictícios criados com a mesma ferramenta.
 
@@ -108,6 +123,8 @@ O jogo usa **Python 3.13** e **Pygame 2.6.1** para janela, eventos, desenho e á
 | ImageGen | Revisar a arte do policial e recuperar o contorno dos pés na pose de corrida | `src/quick_learn/assets/policial_corrida.png` |
 | Codex | Orientar e apoiar a modularização do jogo, separando o laço principal, as regras, a entrada, a interface e o conteúdo | Módulos Python de `src/quick_learn`, incluindo `operacao_captura.py`, `controls.py`, `display.py`, `match_stats.py`, `menu_view.py`, `match_view.py` e `lesson_view.py` |
 | Codex | Automatizar a preparação do ambiente e a execução do jogo | `INICIAR_JOGO.bat` e `INICIAR_JOGO.sh` |
+| Codex | Ampliar as perguntas das cinco trilhas e integrar o sorteio por dificuldade | `src/quick_learn/question_bank/`, `src/quick_learn/questions.py` e `src/quick_learn/operacao_captura.py` |
+| Codex | Compor e sintetizar a trilha instrumental e integrar sua reprodução ao controle de som | `src/quick_learn/assets/trilha_ambiente.ogg` e `src/quick_learn/audio.py` |
 | Codex | Ajudar a corrigir a transparência dos personagens, ajustar a posição do policial no menu e detectar colisões durante todo o salto | `src/quick_learn/assets/policial.png`, `src/quick_learn/assets/ladrao.png`, `menu_view.py`, `sprites.py`, `runner_collision.py`, `operacao_captura.py`, `game_config.py` e `match_view.py` |
 | Codex | Apoiar a organização da documentação e a elaboração dos slides | `README.md` e `apresentação/quick-learn.html` |
 
